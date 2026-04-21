@@ -1,0 +1,45 @@
+{
+  "task_id": "BOOTSTRAP-001",
+  "goal": "Personal Memo Board 서비스의 첫 구현 루프를 시작한다.",
+  "scope": [
+    "서비스 레포의 기본 문서와 실행 환경을 검토한다.",
+    "디자인 입력과 art direction, UI principles를 정렬한다.",
+    "핵심 플로우 1개를 구현하기 위한 세부 실행 계획을 만든다.",
+    "기본 검증 명령과 evidence 수집 경로를 점검한다."
+  ],
+  "constraints": [
+    "AGENTS.md는 짧게 유지한다.",
+    "큰 프롬프트 대신 현재 작업에 필요한 문서만 읽는다.",
+    "문서 없는 구현은 완료로 간주하지 않는다."
+  ],
+  "must_read": [
+    "AGENTS.md",
+    "docs/exec-plans/active/BOOTSTRAP-001.kr.md",
+    "docs/product/product-spec.kr.md",
+    "docs/design/art-direction.kr.md",
+    "docs/design/ui-principles.kr.md",
+    "docs/design/browser-review.kr.md",
+    "docs/architecture/why.kr.md"
+  ],
+  "acceptance_criteria": [
+    "active exec plan이 최신 상태다.",
+    "디자인 기준 문서가 첫 화면의 톤, 계층, 금지 패턴을 설명한다.",
+    "browser review checklist가 디자인과 기능 점검 순서를 설명한다.",
+    "핵심 플로우 구현 범위와 검증 방법이 분명하다.",
+    "evidence 저장 경로가 준비되어 있다."
+  ],
+  "verification_commands": [
+    "python3 scripts/harness.py pre-task",
+    "python3 scripts/harness.py ci"
+  ],
+  "docs_required": [
+    "docs/exec-plans/active/BOOTSTRAP-001.kr.md",
+    "docs/design/art-direction.kr.md",
+    "docs/design/ui-principles.kr.md",
+    "docs/design/browser-review.kr.md",
+    "docs/build-journal.kr.md",
+    "docs/architecture/why.kr.md",
+    "docs/retrospectives/harness-feedback.kr.md"
+  ],
+  "approval_required": false
+}

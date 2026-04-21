@@ -1,0 +1,37 @@
+# UI 원칙
+
+## 레이아웃 원칙
+
+- the board should feel open and user-owned rather than tightly templated
+- default layout should be calm enough to function as a browser homepage
+- dense information should remain readable through spacing and hierarchy
+- mobile should preserve personalization without forcing the desktop board into an unusable miniature
+- empty space should feel intentional, like a real board with room to add more
+
+## 컴포넌트 규칙
+
+- widgets must be easy to move and resize with clear affordances
+- memo cards should feel tactile but still render text sharply
+- personalization controls should stay understandable even when powerful
+- weather and clock widgets should support glanceable reading first
+- markdown cards should maintain typographic hierarchy without looking like a document editor
+
+## 모션 원칙
+
+- style: restrained tactile transitions
+- emphasis: widget placement, card pickup, and theme switching should feel physical without slowing down daily use
+- interaction_rule: animations should confirm movement and placement rather than call attention to themselves
+
+## 반응형 규칙
+
+- 모바일에서는 정보량보다 흐름 우선으로 배치한다.
+- 데스크톱에서는 밀도를 올리기보다 여백과 계층을 확장한다.
+- 첫 화면에는 가장 중요한 행동 하나만 우선 노출한다.
+
+## 디자인 evidence 체크
+
+- 모바일 첫 화면 스크린샷
+- 데스크톱 첫 화면 스크린샷
+- CTA 계층과 여백 일관성 메모
+- 명확한 금지 패턴 회피 여부 확인
+- 실제 브라우저 점검 루프는 `docs/design/browser-review.kr.md`를 따르며 기능 검토도 함께 수행한다.

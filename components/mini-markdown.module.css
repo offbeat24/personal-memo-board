@@ -1,0 +1,62 @@
+.root {
+  display: grid;
+  gap: 0.75rem;
+  color: #2b2219;
+}
+
+.headingTwo,
+.headingThree {
+  margin: 0;
+  font-family: "Iowan Old Style", "Palatino Linotype", serif;
+  letter-spacing: -0.03em;
+}
+
+.headingTwo {
+  font-size: 1.2rem;
+}
+
+.headingThree {
+  font-size: 1rem;
+}
+
+.paragraph {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.list {
+  margin: 0;
+  padding-left: 1.15rem;
+  line-height: 1.5;
+}
+
+.blockquote {
+  margin: 0;
+  padding-left: 0.9rem;
+  border-left: 3px solid rgba(107, 79, 42, 0.3);
+  color: rgba(43, 34, 25, 0.85);
+}
+
+.codeBlock,
+.inlineCode {
+  font-family: "SFMono-Regular", "SF Mono", Consolas, monospace;
+  background: rgba(107, 79, 42, 0.08);
+}
+
+.codeBlock {
+  margin: 0;
+  padding: 0.85rem 0.95rem;
+  border-radius: 0.85rem;
+  overflow: auto;
+}
+
+.inlineCode {
+  padding: 0.08rem 0.35rem;
+  border-radius: 0.4rem;
+}
+
+.link {
+  color: #9a3f25;
+  text-decoration-thickness: 0.08em;
+  text-underline-offset: 0.14em;
+}
