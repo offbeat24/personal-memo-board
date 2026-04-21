@@ -1,73 +1,159 @@
 .page {
-  padding: 2.5rem 2rem 4rem;
+  min-height: 100vh;
+  padding: 1.2rem;
   color: #2b2219;
 }
 
-.hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(22rem, 0.9fr);
-  gap: 1.5rem;
-  align-items: start;
-  margin: 0 auto 1.75rem;
-  max-width: 94rem;
+.pageHeader,
+.boardFrame {
+  width: min(100%, 118rem);
+  margin: 0 auto;
 }
 
-.heroCopy,
-.heroPanel {
-  border-radius: 1.75rem;
-  border: 1px solid rgba(69, 52, 29, 0.12);
-  box-shadow: 0 24px 60px rgba(87, 61, 24, 0.1);
-}
-
-.heroCopy {
-  padding: 2rem 2rem 1.8rem;
-  background: linear-gradient(180deg, rgba(255, 250, 243, 0.94), rgba(255, 246, 230, 0.86));
-}
-
-.heroPanel {
-  display: grid;
+.pageHeader {
+  position: relative;
+  display: flex;
+  align-items: end;
+  justify-content: flex-start;
   gap: 1rem;
-  padding: 1.4rem;
-  background: rgba(255, 251, 245, 0.84);
-  backdrop-filter: blur(12px);
+  margin-bottom: 0.85rem;
+  min-width: 0;
+  padding-right: 4.6rem;
 }
 
-.eyebrow,
-.boardKicker,
-.metaLabel,
-.heroLabel {
+.headerCopy {
+  min-width: 0;
+}
+
+.headerEyebrow {
   margin: 0;
+  color: rgba(43, 34, 25, 0.52);
   font-size: 0.76rem;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: rgba(43, 34, 25, 0.55);
 }
 
-.heroTitle {
-  margin: 0.7rem 0 0.85rem;
-  max-width: 14ch;
-  font-family: "Iowan Old Style", "Palatino Linotype", serif;
-  font-size: clamp(2.8rem, 7vw, 5.4rem);
-  line-height: 0.95;
-  letter-spacing: -0.06em;
+.headerTitleRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  align-items: baseline;
+  margin-top: 0.25rem;
+  min-width: 0;
 }
 
-.heroBody {
+.headerTitle {
   margin: 0;
-  max-width: 40rem;
-  font-size: 1.04rem;
-  line-height: 1.7;
-  color: rgba(43, 34, 25, 0.8);
+  font-family: "Iowan Old Style", "Palatino Linotype", serif;
+  font-size: clamp(2rem, 4vw, 3.5rem);
+  letter-spacing: -0.06em;
+  line-height: 0.94;
+  min-width: 0;
+  max-width: 100%;
 }
 
-.heroRow {
+.headerSubtitle {
+  margin: 0;
+  color: rgba(43, 34, 25, 0.58);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.themeButton,
+.themeButtonActive,
+.floatingAddButton,
+.floatingAddButtonActive,
+.saveBadge {
+  z-index: 9;
+}
+
+.themeButton,
+.themeButtonActive,
+.widgetPickerButton,
+.saveBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.themeButton,
+.themeButtonActive {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 3.2rem;
+  height: 3.2rem;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    transform 140ms ease,
+    background-color 140ms ease,
+    color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.themeButton {
+  background: rgba(255, 250, 243, 0.92);
+  color: rgba(43, 34, 25, 0.82);
+  box-shadow:
+    0 16px 36px rgba(87, 61, 24, 0.12),
+    inset 0 0 0 1px rgba(69, 52, 29, 0.12);
+}
+
+.themeButtonActive {
+  background: #6b4f2a;
+  color: #fff6ea;
+  box-shadow: 0 16px 36px rgba(107, 79, 42, 0.24);
+}
+
+.themeButton:hover,
+.themeButtonActive:hover,
+.floatingAddButton:hover,
+.floatingAddButtonActive:hover {
+  transform: translateY(-1px);
+}
+
+.themePanel {
+  position: absolute;
+  top: calc(100% + 0.6rem);
+  right: 0;
+  z-index: 8;
+  max-width: min(26rem, calc(100vw - 2.5rem));
+  padding: 0.9rem;
+  border-radius: 1.2rem;
+  border: 1px solid rgba(69, 52, 29, 0.12);
+  background: linear-gradient(180deg, rgba(255, 250, 243, 0.98), rgba(255, 246, 230, 0.92));
+  box-shadow: 0 24px 60px rgba(87, 61, 24, 0.14);
+}
+
+.saveBadge {
+  position: fixed;
+  left: 1.25rem;
+  bottom: 1.25rem;
+  gap: 0.45rem;
+  border-radius: 999px;
+  padding: 0.8rem 0.95rem;
+  background: rgba(255, 250, 243, 0.94);
+  color: rgba(43, 34, 25, 0.82);
+  box-shadow:
+    0 16px 36px rgba(87, 61, 24, 0.12),
+    inset 0 0 0 1px rgba(107, 79, 42, 0.08);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.controlSection {
   display: grid;
-  gap: 0.65rem;
+  gap: 0.55rem;
 }
 
 .segmentedControl,
-.actionRow {
+.actionRow,
+.actionGrid {
   display: flex;
   flex-wrap: wrap;
   gap: 0.55rem;
@@ -76,6 +162,7 @@
 .segment,
 .segmentActive,
 .actionButton,
+.iconButton,
 .inlineButton,
 .noteToneButton,
 .noteToneActive,
@@ -91,6 +178,9 @@
 
 .segment,
 .segmentActive {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
   border-radius: 999px;
   padding: 0.65rem 0.9rem;
   font-size: 0.93rem;
@@ -109,6 +199,10 @@
 
 .actionButton,
 .inlineButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
   border-radius: 999px;
   padding: 0.72rem 1rem;
   background: #fff5e5;
@@ -119,26 +213,14 @@
 .actionButton:hover,
 .segment:hover,
 .inlineButton:hover,
+.iconButton:hover,
 .noteToneButton:hover,
 .removeButton:hover {
   transform: translateY(-1px);
 }
 
-.metaStrip {
-  display: grid;
-  gap: 0.9rem;
-  padding-top: 0.2rem;
-}
-
-.metaStrip strong {
-  display: block;
-  margin-top: 0.24rem;
-  font-size: 0.96rem;
-}
-
 .boardFrame {
-  margin: 0 auto;
-  max-width: 94rem;
+  margin-top: 0.2rem;
 }
 
 .board {
@@ -146,10 +228,120 @@
   overflow: hidden;
   border-radius: 2rem;
   border: 1px solid rgba(70, 51, 23, 0.1);
-  padding: 7.2rem 2rem 2rem;
+  padding: 1.35rem;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.28),
     0 26px 70px rgba(77, 54, 18, 0.18);
+}
+
+.boardStacked {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.floatingAddDock {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  align-items: end;
+  gap: 0.7rem;
+}
+
+.floatingAddButton,
+.floatingAddButtonActive {
+  width: 3rem;
+  height: 3rem;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    transform 140ms ease,
+    background-color 140ms ease,
+    color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.floatingAddButton {
+  background: rgba(255, 250, 243, 0.9);
+  color: rgba(43, 34, 25, 0.82);
+  box-shadow:
+    0 14px 30px rgba(87, 61, 24, 0.14),
+    inset 0 0 0 1px rgba(69, 52, 29, 0.12);
+}
+
+.floatingAddButtonActive {
+  background: #6b4f2a;
+  color: #fff6ea;
+  box-shadow: 0 14px 30px rgba(107, 79, 42, 0.24);
+}
+
+.floatingAddPanel {
+  z-index: 5;
+  padding: 0.7rem;
+  border-radius: 1.2rem;
+  border: 1px solid rgba(69, 52, 29, 0.12);
+  background: rgba(255, 250, 243, 0.98);
+  box-shadow: 0 20px 46px rgba(87, 61, 24, 0.18);
+}
+
+.actionGrid {
+  width: 100%;
+}
+
+.widgetPickerButton {
+  width: 2.9rem;
+  height: 2.9rem;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(107, 79, 42, 0.08);
+  color: rgba(43, 34, 25, 0.82);
+  cursor: pointer;
+  transition:
+    transform 140ms ease,
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.widgetPickerButton:hover {
+  transform: translateY(-1px);
+  background: rgba(107, 79, 42, 0.16);
+}
+
+.widgetPickerIcon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.placementLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  cursor: crosshair;
+}
+
+.placementGhost {
+  position: absolute;
+  border-radius: 1.5rem;
+  border: 1px dashed rgba(255, 248, 235, 0.88);
+  background:
+    linear-gradient(135deg, rgba(255, 248, 235, 0.18), rgba(255, 248, 235, 0.06)),
+    rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(255, 248, 235, 0.12);
+  pointer-events: none;
+}
+
+.placementIcon {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 1.35rem;
+  height: 1.35rem;
+  color: rgba(255, 248, 235, 0.92);
+  transform: translate(-50%, -50%);
 }
 
 .cork {
@@ -171,33 +363,6 @@
   background:
     radial-gradient(circle at top, rgba(255, 255, 255, 0.14), transparent 28%),
     linear-gradient(135deg, #546d65, #425952 48%, #364740);
-}
-
-.boardToprail {
-  position: absolute;
-  inset: 1.5rem 1.5rem auto;
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  align-items: end;
-  padding: 1.2rem 1.35rem;
-  border-radius: 1.35rem;
-  background: rgba(255, 251, 245, 0.8);
-  backdrop-filter: blur(12px);
-}
-
-.boardTitle {
-  margin: 0.3rem 0 0;
-  font-family: "Iowan Old Style", "Palatino Linotype", serif;
-  font-size: 1.7rem;
-  letter-spacing: -0.04em;
-}
-
-.boardNote {
-  margin: 0;
-  max-width: 30rem;
-  color: rgba(43, 34, 25, 0.7);
-  line-height: 1.5;
 }
 
 .widget {
@@ -232,6 +397,7 @@
 }
 
 .widgetHeader {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 0.8rem;
@@ -240,6 +406,16 @@
   border-bottom: 1px solid rgba(70, 50, 21, 0.08);
   cursor: grab;
   background: rgba(255, 255, 255, 0.24);
+}
+
+.widgetHeaderStatic {
+  cursor: default;
+}
+
+.widgetActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
 }
 
 .widgetTitleInput,
@@ -264,12 +440,59 @@
   outline: none;
 }
 
+.iconButton,
 .removeButton {
   border-radius: 999px;
-  padding: 0.42rem 0.72rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.15rem;
+  height: 2.15rem;
   background: rgba(43, 34, 25, 0.08);
   color: rgba(43, 34, 25, 0.7);
   font-size: 0.8rem;
+}
+
+.iconSvg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.controlIcon,
+.statusIcon,
+.pillIcon,
+.linkPreviewIcon {
+  width: 0.95rem;
+  height: 0.95rem;
+  flex: 0 0 auto;
+}
+
+.statusIcon {
+  width: 0.88rem;
+  height: 0.88rem;
+}
+
+.controlLabel {
+  line-height: 1;
+}
+
+.noteSettingsMenu {
+  position: relative;
+}
+
+.noteTonePopover {
+  position: absolute;
+  top: calc(100% + 0.45rem);
+  right: 0;
+  z-index: 3;
+  display: flex;
+  gap: 0.45rem;
+  padding: 0.45rem;
+  border-radius: 999px;
+  background: rgba(255, 249, 240, 0.98);
+  box-shadow:
+    0 14px 32px rgba(69, 47, 18, 0.18),
+    inset 0 0 0 1px rgba(107, 79, 42, 0.08);
 }
 
 .widgetBody {
@@ -294,16 +517,15 @@
   line-height: 1.65;
 }
 
-.noteToneRow {
-  display: flex;
-  gap: 0.45rem;
-  padding-top: 0.8rem;
-}
-
 .noteToneButton,
 .noteToneActive {
   border-radius: 999px;
-  padding: 0.4rem 0.7rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
   font-size: 0.8rem;
 }
 
@@ -314,6 +536,25 @@
 .noteToneActive {
   background: rgba(43, 34, 25, 0.86);
   color: #fff7eb;
+}
+
+.toneDot {
+  width: 0.95rem;
+  height: 0.95rem;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgba(43, 34, 25, 0.08);
+}
+
+.toneDotPaper {
+  background: #f6e7a7;
+}
+
+.toneDotCream {
+  background: #fff6e8;
+}
+
+.toneDotSage {
+  background: #e4efdf;
 }
 
 .linksBody {
@@ -336,10 +577,18 @@
 
 .linkPreview {
   border-radius: 999px;
-  padding: 0.62rem 0.88rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.8rem;
+  height: 2.8rem;
   background: rgba(107, 79, 42, 0.88);
   color: #fff5e6;
   text-decoration: none;
+}
+
+.inlineButtonLabel {
+  line-height: 1;
 }
 
 .markdownWidget {
@@ -450,23 +699,25 @@
   opacity: 0.75;
 }
 
+.resizeHandleHidden {
+  display: none;
+}
+
 @media (max-width: 1024px) {
   .page {
-    padding: 1.25rem 1rem 2.25rem;
+    padding: 1rem;
   }
 
-  .hero {
-    grid-template-columns: 1fr;
+  .pageHeader {
+    align-items: start;
+  }
+
+  .boardStacked {
+    padding-top: 1rem;
   }
 
   .board {
-    padding: 8rem 1rem 1rem;
-  }
-
-  .boardToprail {
-    inset: 1rem 1rem auto;
-    flex-direction: column;
-    align-items: start;
+    padding: 1rem;
   }
 
   .widget {
@@ -476,7 +727,6 @@
     width: 100% !important;
     height: auto !important;
     min-height: 16rem;
-    margin-bottom: 1rem;
   }
 
   .markdownWidget {
@@ -485,20 +735,48 @@
 }
 
 @media (max-width: 720px) {
-  .heroCopy,
-  .heroPanel {
-    padding: 1.2rem;
+  .pageHeader {
+    gap: 0.7rem;
   }
 
-  .heroTitle {
-    max-width: 100%;
+  .themePanel {
+    left: auto;
+    right: 0;
+    max-width: min(18rem, calc(100vw - 2rem));
+  }
+
+  .headerTitleRow {
+    display: block;
+  }
+
+  .headerTitle {
+    max-width: calc(100vw - 6.25rem);
+    font-size: 2.1rem;
+  }
+
+  .headerSubtitle {
+    margin-top: 0.3rem;
+  }
+
+  .noteTonePopover {
+    left: 0;
+    right: auto;
+    flex-wrap: wrap;
+    border-radius: 1rem;
   }
 
   .linkEditor {
     grid-template-columns: 1fr;
   }
 
-  .boardNote {
-    max-width: none;
+  .saveBadge {
+    left: 0.9rem;
+    bottom: 0.9rem;
+    padding: 0.75rem 0.85rem;
+  }
+
+  .floatingAddDock {
+    right: 0.9rem;
+    bottom: 0.9rem;
   }
 }

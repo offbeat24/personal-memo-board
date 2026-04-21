@@ -13,6 +13,8 @@
 - widgets must be easy to move and resize with clear affordances
 - memo cards should feel tactile but still render text sharply
 - personalization controls should stay understandable even when powerful
+- theme controls should stay outside the board as a lightweight fixed affordance, while add-widget controls should belong to the board itself
+- the page header should feel like a personal greeting, with the theme affordance attached to the header rather than floating as a separate control
 - weather and clock widgets should support glanceable reading first
 - markdown cards should maintain typographic hierarchy without looking like a document editor
 
@@ -27,6 +29,9 @@
 - 모바일에서는 정보량보다 흐름 우선으로 배치한다.
 - 데스크톱에서는 밀도를 올리기보다 여백과 계층을 확장한다.
 - 첫 화면에는 가장 중요한 행동 하나만 우선 노출한다.
+- 보드가 줄어들 때는 카드 위치와 크기도 함께 조정한 뒤, 한계 이하에서만 단일 컬럼으로 전환한다.
+- 데스크톱에서 새 위젯 추가는 클릭 즉시 고정하지 말고, 마우스 위치를 따라오는 배치 프리뷰 뒤 최종 클릭으로 확정한다.
+- 전역 추가 액션은 화면 우하단 플로팅 버튼으로 고정해 어느 스크롤 위치에서도 바로 접근 가능해야 한다.
 
 ## 디자인 evidence 체크
 

@@ -70,7 +70,29 @@ type InteractionState = {
   startHeight: number;
 };
 
-const STORAGE_KEY = "personal-memo-board/v1";
+type PlacementPoint = {
+  x: number;
+  y: number;
+};
+
+type IconName =
+  | "theme"
+  | "add"
+  | "note"
+  | "links"
+  | "markdown"
+  | "clock"
+  | "weather"
+  | "open"
+  | "palette"
+  | "check"
+  | "trash"
+  | "sliders";
+
+const STORAGE_KEY = "personal-memo-board/v4";
+const BOARD_BASE_WIDTH = 1360;
+const BOARD_STACK_BREAKPOINT = 980;
+const BOARD_TOP_SAFE_ZONE = 92;
 
 const themeLabels: Record<ThemeMode, string> = {
   cork: "Cork board",
@@ -86,6 +108,16 @@ const addableWidgetTypes: Array<{ type: Widget["type"]; label: string }> = [
   { type: "weather", label: "Add weather" },
 ];
 
+const widgetTypeIcons: Record<Widget["type"], IconName> = {
+  note: "note",
+  links: "links",
+  markdown: "markdown",
+  clock: "clock",
+  weather: "weather",
+};
+
+const dashboardOwnerName = "시현";
+
 const initialWidgets: Widget[] = [
   {
     id: "note-welcome",
@@ -93,8 +125,8 @@ const initialWidgets: Widget[] = [
     title: "Today",
     body: "Pay electricity bill\nSketch a cleaner mobile layout\nPin three links you actually use every morning",
     noteTone: "paper",
-    x: 40,
-    y: 56,
+    x: 24,
+    y: BOARD_TOP_SAFE_ZONE,
     width: 290,
     height: 238,
   },
@@ -107,9 +139,9 @@ const initialWidgets: Widget[] = [
       { id: "calendar", label: "Calendar", url: "https://calendar.google.com" },
       { id: "music", label: "Focus playlist", url: "https://music.youtube.com" },
     ],
-    x: 370,
-    y: 56,
-    width: 310,
+    x: 344,
+    y: BOARD_TOP_SAFE_ZONE,
+    width: 332,
     height: 232,
   },
   {
@@ -118,8 +150,8 @@ const initialWidgets: Widget[] = [
     title: "Clock",
     timezoneLabel: "Seoul",
     caption: "Open calm. Pick one thing. Start.",
-    x: 726,
-    y: 48,
+    x: 708,
+    y: BOARD_TOP_SAFE_ZONE,
     width: 270,
     height: 210,
   },
@@ -133,9 +165,9 @@ const initialWidgets: Widget[] = [
     high: "21°",
     low: "12°",
     note: "Light jacket morning, bright afternoon.",
-    x: 1018,
-    y: 78,
-    width: 258,
+    x: 1010,
+    y: BOARD_TOP_SAFE_ZONE,
+    width: 276,
     height: 210,
   },
   {
@@ -143,9 +175,9 @@ const initialWidgets: Widget[] = [
     type: "markdown",
     title: "Pinned markdown",
     source: "# Start page\nKeep the first screen quiet.\n\n- One strong action\n- Notes you will actually read\n- Links you open every day\n\n> Personal boards should feel owned, not administered.\n\nVisit [OpenAI](https://openai.com) later.",
-    x: 228,
-    y: 336,
-    width: 544,
+    x: 112,
+    y: 372,
+    width: 720,
     height: 322,
   },
 ];
@@ -189,6 +221,175 @@ function formatClock(now: Date) {
       day: "numeric",
     }).format(now),
   };
+}
+
+function compactStatusLabel(status: string) {
+  if (status.includes("Starter")) {
+    return "Starter board";
+  }
+
+  if (status.includes("Loaded")) {
+    return "Loaded";
+  }
+
+  if (status.includes("could not be read")) {
+    return "Starter board";
+  }
+
+  if (status.includes("saved") || status.includes("Saved")) {
+    return "Saved locally";
+  }
+
+  return "Saved locally";
+}
+
+function getWidgetStarterSize(type: Widget["type"]) {
+  if (type === "note") {
+    return { width: 280, height: 230 };
+  }
+
+  if (type === "links") {
+    return { width: 290, height: 240 };
+  }
+
+  if (type === "markdown") {
+    return { width: 360, height: 280 };
+  }
+
+  if (type === "clock") {
+    return { width: 250, height: 190 };
+  }
+
+  return { width: 248, height: 190 };
+}
+
+function Icon({ name, className }: { name: IconName; className?: string }) {
+  if (name === "theme") {
+    return (
+      <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
+        <path
+          d="M8 1.6a6.4 6.4 0 1 0 0 12.8c.7 0 1.2-.5 1.2-1.2 0-.3-.1-.7-.3-.9a1.6 1.6 0 0 1 1.4-2.4h1.4A2.7 2.7 0 0 0 14.4 7 5.4 5.4 0 0 0 8 1.6Zm-3 5A1.1 1.1 0 1 1 5 4.4a1.1 1.1 0 0 1 0 2.2Zm2.1-2.8a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm3 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm2 2.7a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"
+          fill="currentColor"
+        />
+      </svg>
+    );
+  }
+
+  if (name === "add") {
+    return (
+      <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
+        <path d="M7.2 2.3h1.6v4.9h4.9v1.6H8.8v4.9H7.2V8.8H2.3V7.2h4.9V2.3Z" fill="currentColor" />
+      </svg>
+    );
+  }
+
+  if (name === "note") {
+    return (
+      <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
+        <path
+          d="M3.2 2.4h9.6v11.2H3.2V2.4Zm1.5 2v1.2h6.6V4.4H4.7Zm0 2.8v1.2h6.6V7.2H4.7Zm0 2.8v1.2h4.2V10H4.7Z"
+          fill="currentColor"
+        />
+      </svg>
+    );
+  }
+
+  if (name === "links") {
+    return (
+      <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
+        <path
+          d="M6.4 10.7 5.3 9.6l2.6-2.6 1.1 1.1-2.6 2.6Zm-2-1.4a2.4 2.4 0 0 1 0-3.4l1.8-1.8a2.4 2.4 0 0 1 3.4 3.4L8.9 8.2 7.8 7.1l.7-.7a.8.8 0 0 0-1.1-1.1L5.6 7.1a.8.8 0 1 0 1.1 1.1l.7-.7 1.1 1.1-.7.7a2.4 2.4 0 0 1-3.4 0Zm5.4 2.6a2.4 2.4 0 0 1 0-3.4l.7-.7 1.1 1.1-.7.7a.8.8 0 1 0 1.1 1.1l1.8-1.8a.8.8 0 0 0-1.1-1.1l-.7.7-1.1-1.1.7-.7a2.4 2.4 0 1 1 3.4 3.4l-1.8 1.8a2.4 2.4 0 0 1-3.4 0Z"
+          fill="currentColor"
+        />
+      </svg>
+    );
+  }
+
+  if (name === "markdown") {
+    return (
+      <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
+        <path
+          d="M2.2 3h11.6v10H2.2V3Zm1.4 1.4v7.2h1.8V7.2l1.5 2 1.5-2v4.4h1.8V4.4H8.4L6.9 6.5 5.4 4.4H3.6Zm7.7 4.2 2 2 2-2h-1.4V4.8h-1.3v3.8h-1.3Z"
+          fill="currentColor"
+        />
+      </svg>
+    );
+  }
+
+  if (name === "clock") {
+    return (
+      <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
+        <path
+          d="M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2Zm0 1.5A4.5 4.5 0 1 1 8 12.5 4.5 4.5 0 0 1 8 3.5Zm-.8 1.8h1.6v3l2 1.2-.8 1.3L7.2 9V5.3Z"
+          fill="currentColor"
+        />
+      </svg>
+    );
+  }
+
+  if (name === "weather") {
+    return (
+      <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
+        <path
+          d="M5.2 12.6h6.1a2.3 2.3 0 0 0 .1-4.7A3.5 3.5 0 0 0 4.7 6.8a2.9 2.9 0 0 0 .5 5.8Zm-.5-4.1a2 2 0 0 1 1.9-1.9c.5 0 1 .2 1.4.5.3-1 1.2-1.7 2.3-1.7 1.3 0 2.3 1 2.3 2.3v.2h.2a1.2 1.2 0 0 1 0 2.4H5.2a1.7 1.7 0 0 1-.5-3.3Z"
+          fill="currentColor"
+        />
+      </svg>
+    );
+  }
+
+  if (name === "open") {
+    return (
+      <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
+        <path
+          d="M8.8 2.6h4.6v4.6h-1.5V5.1L7 10l-1-1 4.9-4.9H8.8V2.6ZM3.4 4.2h4.1v1.5H4.9v5.4h5.4V8.5h1.5v4.1H3.4V4.2Z"
+          fill="currentColor"
+        />
+      </svg>
+    );
+  }
+
+  if (name === "palette") {
+    return (
+      <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
+        <path
+          d="M6.3 2.4h7.3v1.4H6.3V2.4Zm-3.9 0h2.1v1.4H2.4V2.4Zm7.5 4.9h3.7v1.4H9.9V7.3Zm-7.5 0h5.7v1.4H2.4V7.3Zm5 4.9h6.2v1.4H7.4v-1.4Zm-5 0h3.3v1.4H2.4v-1.4Z"
+          fill="currentColor"
+        />
+        <circle cx="5.3" cy="3.1" fill="currentColor" r="1.4" />
+        <circle cx="8.8" cy="8" fill="currentColor" r="1.4" />
+        <circle cx="5.9" cy="12.9" fill="currentColor" r="1.4" />
+      </svg>
+    );
+  }
+
+  if (name === "check") {
+    return (
+      <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
+        <path d="m6.7 11.5-3-3 1.1-1.1 1.9 1.9 4.5-4.5 1.1 1.1-5.6 5.6Z" fill="currentColor" />
+      </svg>
+    );
+  }
+
+  if (name === "trash") {
+    return (
+      <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
+        <path
+          d="M5.7 2.6h4.6l.5 1.2h2.2v1.4H3.1V3.8h2.2l.4-1.2Zm-.6 3.6h1.3v5.3H5.1V6.2Zm2.5 0h1.3v5.3H7.6V6.2Zm2.5 0h1.3v5.3h-1.3V6.2Zm-4.1 7.2c-.8 0-1.4-.6-1.4-1.4V6.2h7.9V12c0 .8-.6 1.4-1.4 1.4H6Z"
+          fill="currentColor"
+        />
+      </svg>
+    );
+  }
+
+  return (
+    <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
+      <path
+        d="M4.1 3.2h1.5v2h4.8v-2H12v2h1.8v1.5H12v2.5h-1.6V6.7H5.6v2.5H4.1V6.7H2.2V5.2h1.9v-2Zm0 7.1h1.5v2.5H4.1v-2.5Zm6.3 0H12v2.5h-1.6v-2.5Z"
+        fill="currentColor"
+      />
+    </svg>
+  );
 }
 
 function makeWidget(type: Widget["type"], index: number): Widget {
@@ -291,6 +492,11 @@ export function PersonalMemoBoard() {
   const [activeWidgetId, setActiveWidgetId] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState("Starter board loaded.");
   const [now, setNow] = useState(() => new Date());
+  const [boardWidth, setBoardWidth] = useState(BOARD_BASE_WIDTH);
+  const [openPanel, setOpenPanel] = useState<"theme" | "widgets" | null>(null);
+  const [openNoteSettingsId, setOpenNoteSettingsId] = useState<string | null>(null);
+  const [placingWidgetType, setPlacingWidgetType] = useState<Widget["type"] | null>(null);
+  const [placementPoint, setPlacementPoint] = useState<PlacementPoint | null>(null);
 
   useEffect(() => {
     const saved = window.localStorage.getItem(STORAGE_KEY);
@@ -319,6 +525,30 @@ export function PersonalMemoBoard() {
 
     return () => {
       window.clearInterval(intervalId);
+    };
+  }, []);
+
+  useEffect(() => {
+    const board = boardRef.current;
+
+    if (!board) {
+      return;
+    }
+
+    const syncBoardWidth = () => {
+      setBoardWidth(board.clientWidth);
+    };
+
+    syncBoardWidth();
+
+    const resizeObserver = new ResizeObserver(() => {
+      syncBoardWidth();
+    });
+
+    resizeObserver.observe(board);
+
+    return () => {
+      resizeObserver.disconnect();
     };
   }, []);
 
@@ -355,8 +585,10 @@ export function PersonalMemoBoard() {
       }
 
       const boardRect = board.getBoundingClientRect();
-      const deltaX = event.clientX - interaction.startPointerX;
-      const deltaY = event.clientY - interaction.startPointerY;
+      const scale = boardWidth <= BOARD_STACK_BREAKPOINT ? 1 : Math.min(1, boardRect.width / BOARD_BASE_WIDTH);
+      const deltaX = (event.clientX - interaction.startPointerX) / scale;
+      const deltaY = (event.clientY - interaction.startPointerY) / scale;
+      const usableBoardWidth = boardRect.width / scale;
 
       setWidgets((currentWidgets) =>
         currentWidgets.map((widget) => {
@@ -365,7 +597,7 @@ export function PersonalMemoBoard() {
           }
 
           if (interaction.mode === "move") {
-            const nextX = clamp(interaction.startX + deltaX, 0, Math.max(boardRect.width - widget.width, 0));
+            const nextX = clamp(interaction.startX + deltaX, 0, Math.max(usableBoardWidth - widget.width, 0));
             const nextY = clamp(interaction.startY + deltaY, 0, 1600);
             return {
               ...widget,
@@ -378,7 +610,7 @@ export function PersonalMemoBoard() {
           const nextWidth = clamp(
             interaction.startWidth + deltaX,
             minimumSize.width,
-            Math.max(boardRect.width - interaction.startX, minimumSize.width),
+            Math.max(usableBoardWidth - interaction.startX, minimumSize.width),
           );
           const nextHeight = clamp(interaction.startHeight + deltaY, minimumSize.height, 720);
           return {
@@ -402,14 +634,15 @@ export function PersonalMemoBoard() {
       window.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("pointerup", handlePointerUp);
     };
-  }, []);
+  }, [boardWidth]);
 
   function beginInteraction(widget: Widget, mode: InteractionState["mode"], event: ReactPointerEvent) {
-    if (event.button !== 0) {
+    if (boardWidth <= BOARD_STACK_BREAKPOINT || event.button !== 0) {
       return;
     }
 
     event.preventDefault();
+    setOpenNoteSettingsId(null);
     interactionRef.current = {
       widgetId: widget.id,
       mode,
@@ -431,11 +664,73 @@ export function PersonalMemoBoard() {
 
   function removeWidget(widgetId: string) {
     setWidgets((currentWidgets) => currentWidgets.filter((widget) => widget.id !== widgetId));
+    setOpenNoteSettingsId((currentWidgetId) => (currentWidgetId === widgetId ? null : currentWidgetId));
   }
 
   function addWidget(type: Widget["type"]) {
     setWidgets((currentWidgets) => [...currentWidgets, makeWidget(type, currentWidgets.length)]);
     setSaveStatus(`${type} widget added.`);
+    setOpenPanel(null);
+  }
+
+  function beginPlacement(type: Widget["type"]) {
+    if (isStackedLayout) {
+      addWidget(type);
+      return;
+    }
+
+    setOpenPanel(null);
+    setOpenNoteSettingsId(null);
+    setPlacingWidgetType(type);
+    setPlacementPoint(null);
+  }
+
+  function updatePlacement(clientX: number, clientY: number) {
+    if (!placingWidgetType || !boardRef.current || isStackedLayout) {
+      return;
+    }
+
+    const boardRect = boardRef.current.getBoundingClientRect();
+    const scale = Math.min(1, boardRect.width / BOARD_BASE_WIDTH);
+    const starterSize = getWidgetStarterSize(placingWidgetType);
+    const x = clamp((clientX - boardRect.left) / scale - starterSize.width / 2, 0, BOARD_BASE_WIDTH - starterSize.width);
+    const y = clamp(
+      (clientY - boardRect.top) / scale - starterSize.height / 2,
+      BOARD_TOP_SAFE_ZONE,
+      Math.max(1600 - starterSize.height, BOARD_TOP_SAFE_ZONE),
+    );
+
+    setPlacementPoint({ x, y });
+  }
+
+  function placeWidget() {
+    if (!placingWidgetType) {
+      return;
+    }
+
+    const starterSize = getWidgetStarterSize(placingWidgetType);
+    const point = placementPoint ?? {
+      x: 56,
+      y: BOARD_TOP_SAFE_ZONE,
+    };
+
+    setWidgets((currentWidgets) => {
+      const starterWidget = makeWidget(placingWidgetType, currentWidgets.length);
+
+      return [
+        ...currentWidgets,
+        {
+          ...starterWidget,
+          x: point.x,
+          y: point.y,
+          width: starterSize.width,
+          height: starterSize.height,
+        },
+      ];
+    });
+    setSaveStatus(`${placingWidgetType} widget placed.`);
+    setPlacingWidgetType(null);
+    setPlacementPoint(null);
   }
 
   function setNoteTone(widgetId: string, noteTone: NoteWidget["noteTone"]) {
@@ -449,29 +744,49 @@ export function PersonalMemoBoard() {
         noteTone,
       };
     });
+    setOpenNoteSettingsId(null);
   }
 
-  const boardHeight = Math.max(
-    880,
-    ...widgets.map((widget) => widget.y + widget.height + 64),
-  );
+  const isStackedLayout = boardWidth <= BOARD_STACK_BREAKPOINT;
+  const boardScale = isStackedLayout ? 1 : Math.min(1, boardWidth / BOARD_BASE_WIDTH);
+  const boardHeight = Math.max(720, ...widgets.map((widget) => widget.y + widget.height + 48)) * boardScale;
   const clock = formatClock(now);
+  const statusLabel = compactStatusLabel(saveStatus);
+  const placementSize = placingWidgetType ? getWidgetStarterSize(placingWidgetType) : null;
 
   return (
     <main className={styles.page}>
-      <section className={styles.hero}>
-        <div className={styles.heroCopy}>
-          <p className={styles.eyebrow}>Personal homepage prototype</p>
-          <h1 className={styles.heroTitle}>Your memo board should feel lived in, not administered.</h1>
-          <p className={styles.heroBody}>
-            This first slice focuses on the board itself: movable widgets, tactile themes, inline note editing,
-            markdown cards, and local persistence.
-          </p>
+      <header className={styles.pageHeader}>
+        <div className={styles.headerCopy}>
+          <p className={styles.headerEyebrow}>Personal dashboard</p>
+          <div className={styles.headerTitleRow}>
+            <h1 className={styles.headerTitle}>{dashboardOwnerName} 님, 안녕하세요.</h1>
+            <p className={styles.headerSubtitle}>Morning board</p>
+          </div>
         </div>
 
-        <div className={styles.heroPanel}>
-          <div className={styles.heroRow}>
-            <span className={styles.heroLabel}>Theme</span>
+        <button
+          aria-expanded={openPanel === "theme"}
+          aria-label="Open theme chooser"
+          className={openPanel === "theme" ? styles.themeButtonActive : styles.themeButton}
+          onClick={() => {
+            setOpenPanel((currentPanel) => (currentPanel === "theme" ? null : "theme"));
+            setPlacingWidgetType(null);
+          }}
+          type="button"
+        >
+          <Icon className={styles.controlIcon} name="theme" />
+        </button>
+      </header>
+
+      <span className={styles.saveBadge}>
+        <Icon className={styles.statusIcon} name="check" />
+        <span>{statusLabel}</span>
+      </span>
+
+      {openPanel === "theme" ? (
+        <section className={styles.themePanel}>
+          <div className={styles.controlSection}>
             <div className={styles.segmentedControl}>
               {Object.entries(themeLabels).map(([mode, label]) => (
                 <button
@@ -481,53 +796,49 @@ export function PersonalMemoBoard() {
                     startTransition(() => {
                       setTheme(mode as ThemeMode);
                     });
+                    setOpenPanel(null);
                   }}
                   type="button"
                 >
+                  <Icon className={styles.pillIcon} name="theme" />
                   {label}
                 </button>
               ))}
             </div>
           </div>
-
-          <div className={styles.heroRow}>
-            <span className={styles.heroLabel}>Add widget</span>
-            <div className={styles.actionRow}>
-              {addableWidgetTypes.map((widgetType) => (
-                <button
-                  className={styles.actionButton}
-                  key={widgetType.type}
-                  onClick={() => addWidget(widgetType.type)}
-                  type="button"
-                >
-                  {widgetType.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className={styles.metaStrip}>
-            <div>
-              <span className={styles.metaLabel}>Status</span>
-              <strong>{saveStatus}</strong>
-            </div>
-            <div>
-              <span className={styles.metaLabel}>Next slice</span>
-              <strong>Google auth, live weather, cloud sync</strong>
-            </div>
-          </div>
-        </div>
-      </section>
+        </section>
+      ) : null}
 
       <section className={styles.boardFrame}>
-        <div className={`${styles.board} ${themeClassName(theme)}`} ref={boardRef} style={{ minHeight: boardHeight }}>
-          <div className={styles.boardToprail}>
-            <div>
-              <p className={styles.boardKicker}>Board view</p>
-              <h2 className={styles.boardTitle}>Morning board</h2>
+        <div
+          className={`${styles.board} ${themeClassName(theme)} ${isStackedLayout ? styles.boardStacked : ""}`}
+          ref={boardRef}
+          style={{
+            minHeight: isStackedLayout ? undefined : `max(${Math.round(boardHeight)}px, calc(100vh - 12rem))`,
+          }}
+        >
+          {placingWidgetType && !isStackedLayout ? (
+            <div
+              className={styles.placementLayer}
+              onClick={() => placeWidget()}
+              onPointerMove={(event) => updatePlacement(event.clientX, event.clientY)}
+              onPointerLeave={() => setPlacementPoint(null)}
+            >
+              {placementPoint && placementSize ? (
+                <div
+                  className={styles.placementGhost}
+                  style={{
+                    left: placementPoint.x * boardScale,
+                    top: placementPoint.y * boardScale,
+                    width: placementSize.width * boardScale,
+                    height: placementSize.height * boardScale,
+                  }}
+                >
+                  <Icon className={styles.placementIcon} name={widgetTypeIcons[placingWidgetType]} />
+                </div>
+              ) : null}
             </div>
-            <p className={styles.boardNote}>Drag cards by the header, resize them from the corner, and edits save locally.</p>
-          </div>
+          ) : null}
 
           {widgets.map((widget) => (
             <article
@@ -535,15 +846,19 @@ export function PersonalMemoBoard() {
                 widget.type === "note" ? styles[`noteTone${widget.noteTone[0].toUpperCase()}${widget.noteTone.slice(1)}`] : ""
               }`}
               key={widget.id}
-              style={{
-                left: widget.x,
-                top: widget.y,
-                width: widget.width,
-                height: widget.height,
-              }}
+              style={
+                isStackedLayout
+                  ? undefined
+                  : {
+                      left: widget.x * boardScale,
+                      top: widget.y * boardScale,
+                      width: widget.width * boardScale,
+                      height: widget.height * boardScale,
+                    }
+              }
             >
               <header
-                className={styles.widgetHeader}
+                className={`${styles.widgetHeader} ${isStackedLayout ? styles.widgetHeaderStatic : ""}`}
                 onPointerDown={(event) => beginInteraction(widget, "move", event)}
               >
                 <input
@@ -557,14 +872,47 @@ export function PersonalMemoBoard() {
                   }
                   value={widget.title}
                 />
-                <button
-                  aria-label="Remove widget"
-                  className={styles.removeButton}
-                  onClick={() => removeWidget(widget.id)}
-                  type="button"
-                >
-                  Remove
-                </button>
+                <div className={styles.widgetActions} onPointerDown={(event) => event.stopPropagation()}>
+                  {widget.type === "note" ? (
+                    <div className={styles.noteSettingsMenu}>
+                      <button
+                        aria-label="Open note settings"
+                        className={styles.iconButton}
+                        onClick={() => {
+                          setOpenNoteSettingsId((currentWidgetId) => (currentWidgetId === widget.id ? null : widget.id));
+                        }}
+                        type="button"
+                      >
+                        <Icon className={styles.iconSvg} name="palette" />
+                      </button>
+
+                      {openNoteSettingsId === widget.id ? (
+                        <div className={styles.noteTonePopover}>
+                          {(["paper", "cream", "sage"] as const).map((tone) => (
+                            <button
+                              className={widget.noteTone === tone ? styles.noteToneActive : styles.noteToneButton}
+                              key={tone}
+                              onClick={() => setNoteTone(widget.id, tone)}
+                              aria-label={`${tone} tone`}
+                              type="button"
+                            >
+                              <span className={`${styles.toneDot} ${styles[`toneDot${tone[0].toUpperCase()}${tone.slice(1)}`]}`} />
+                            </button>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  <button
+                    aria-label="Remove widget"
+                    className={styles.iconButton}
+                    onClick={() => removeWidget(widget.id)}
+                    type="button"
+                  >
+                    <Icon className={styles.iconSvg} name="trash" />
+                  </button>
+                </div>
               </header>
 
               <div className={styles.widgetBody}>
@@ -586,18 +934,6 @@ export function PersonalMemoBoard() {
                       }
                       value={widget.body}
                     />
-                    <div className={styles.noteToneRow}>
-                      {(["paper", "cream", "sage"] as const).map((tone) => (
-                        <button
-                          className={widget.noteTone === tone ? styles.noteToneActive : styles.noteToneButton}
-                          key={tone}
-                          onClick={() => setNoteTone(widget.id, tone)}
-                          type="button"
-                        >
-                          {tone}
-                        </button>
-                      ))}
-                    </div>
                   </div>
                 ) : null}
 
@@ -645,8 +981,14 @@ export function PersonalMemoBoard() {
                           }
                           value={link.url}
                         />
-                        <a className={styles.linkPreview} href={link.url} rel="noreferrer" target="_blank">
-                          Open
+                        <a
+                          aria-label={`Open ${link.label}`}
+                          className={styles.linkPreview}
+                          href={link.url}
+                          rel="noreferrer"
+                          target="_blank"
+                        >
+                          <Icon className={styles.linkPreviewIcon} name="open" />
                         </a>
                       </div>
                     ))}
@@ -673,7 +1015,7 @@ export function PersonalMemoBoard() {
                       }
                       type="button"
                     >
-                      Add link row
+                      <Icon className={styles.pillIcon} name="add" />
                     </button>
                   </div>
                 ) : null}
@@ -731,7 +1073,7 @@ export function PersonalMemoBoard() {
 
               <button
                 aria-label="Resize widget"
-                className={styles.resizeHandle}
+                className={`${styles.resizeHandle} ${isStackedLayout ? styles.resizeHandleHidden : ""}`}
                 onPointerDown={(event) => {
                   event.stopPropagation();
                   beginInteraction(widget, "resize", event);
@@ -742,6 +1084,39 @@ export function PersonalMemoBoard() {
           ))}
         </div>
       </section>
+
+      <div className={styles.floatingAddDock}>
+        {openPanel === "widgets" ? (
+          <div className={styles.floatingAddPanel}>
+            <div className={styles.actionGrid}>
+              {addableWidgetTypes.map((widgetType) => (
+                <button
+                  aria-label={widgetType.label}
+                  className={styles.widgetPickerButton}
+                  key={widgetType.type}
+                  onClick={() => beginPlacement(widgetType.type)}
+                  type="button"
+                >
+                  <Icon className={styles.widgetPickerIcon} name={widgetTypeIcons[widgetType.type]} />
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        <button
+          aria-expanded={openPanel === "widgets"}
+          aria-label="Add widget"
+          className={openPanel === "widgets" ? styles.floatingAddButtonActive : styles.floatingAddButton}
+          onClick={() => {
+            setOpenPanel((currentPanel) => (currentPanel === "widgets" ? null : "widgets"));
+            setPlacingWidgetType(null);
+          }}
+          type="button"
+        >
+          <Icon className={styles.controlIcon} name="add" />
+        </button>
+      </div>
     </main>
   );
 }
