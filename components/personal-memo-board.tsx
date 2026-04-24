@@ -4,7 +4,7 @@ import { startTransition, useEffect, useRef, useState, type PointerEvent as Reac
 import { MiniMarkdown } from "./mini-markdown";
 import styles from "./personal-memo-board.module.css";
 
-type ThemeMode = "cork" | "desk" | "focus";
+type ThemeMode = "cork" | "desk" | "focus" | "canvas";
 
 type BaseWidget = {
   id: string;
@@ -22,13 +22,17 @@ type NoteWidget = BaseWidget & {
   noteTone: "paper" | "cream" | "sage";
 };
 
+type LinkItem = {
+  id: string;
+  label: string;
+  url: string;
+  mark: string;
+  tone: "mail" | "calendar" | "notion" | "youtube" | "drive" | "github" | "blog" | "photos";
+};
+
 type LinksWidget = BaseWidget & {
   type: "links";
-  links: Array<{
-    id: string;
-    label: string;
-    url: string;
-  }>;
+  links: LinkItem[];
 };
 
 type MarkdownWidget = BaseWidget & {
@@ -80,6 +84,10 @@ type IconName =
   | "add"
   | "note"
   | "links"
+  | "link"
+  | "mail"
+  | "calendar"
+  | "music"
   | "markdown"
   | "clock"
   | "weather"
@@ -89,23 +97,26 @@ type IconName =
   | "trash"
   | "sliders";
 
-const STORAGE_KEY = "personal-memo-board/v4";
+const STORAGE_KEY = "personal-memo-board/v7";
 const BOARD_BASE_WIDTH = 1360;
 const BOARD_STACK_BREAKPOINT = 980;
 const BOARD_TOP_SAFE_ZONE = 92;
 
 const themeLabels: Record<ThemeMode, string> = {
-  cork: "Cork board",
+  cork: "Refined cork",
   desk: "Clean desk",
   focus: "Minimal focus",
+  canvas: "Modular canvas",
 };
 
-const addableWidgetTypes: Array<{ type: Widget["type"]; label: string }> = [
-  { type: "note", label: "Add note" },
-  { type: "links", label: "Add links" },
-  { type: "markdown", label: "Add markdown" },
-  { type: "clock", label: "Add clock" },
-  { type: "weather", label: "Add weather" },
+const themeModes = Object.keys(themeLabels) as ThemeMode[];
+
+const addableWidgetTypes: Array<{ type: Widget["type"]; label: string; tooltip: string }> = [
+  { type: "note", label: "Add note", tooltip: "짧은 메모를 붙이는 위젯" },
+  { type: "links", label: "Add links", tooltip: "자주 여는 링크 바로가기 모음" },
+  { type: "markdown", label: "Add markdown", tooltip: "마크다운 글을 편집하고 미리보는 카드" },
+  { type: "clock", label: "Add clock", tooltip: "현재 시간을 크게 보여주는 시계" },
+  { type: "weather", label: "Add weather", tooltip: "날씨와 기온을 한눈에 보는 카드" },
 ];
 
 const widgetTypeIcons: Record<Widget["type"], IconName> = {
@@ -118,67 +129,74 @@ const widgetTypeIcons: Record<Widget["type"], IconName> = {
 
 const dashboardOwnerName = "시현";
 
+const starterLinks: LinkItem[] = [
+  { id: "mail", label: "Mail", url: "https://mail.google.com", mark: "M", tone: "mail" },
+  { id: "calendar", label: "Calendar", url: "https://calendar.google.com", mark: "31", tone: "calendar" },
+  { id: "notion", label: "Notion", url: "https://notion.so", mark: "N", tone: "notion" },
+  { id: "youtube", label: "YouTube", url: "https://youtube.com", mark: "▶", tone: "youtube" },
+  { id: "drive", label: "Drive", url: "https://drive.google.com", mark: "△", tone: "drive" },
+  { id: "github", label: "GitHub", url: "https://github.com", mark: "GH", tone: "github" },
+  { id: "blog", label: "Blog", url: "https://example.com", mark: "B", tone: "blog" },
+  { id: "photos", label: "Photos", url: "https://photos.google.com", mark: "✦", tone: "photos" },
+];
+
 const initialWidgets: Widget[] = [
   {
     id: "note-welcome",
     type: "note",
     title: "Today",
-    body: "Pay electricity bill\nSketch a cleaner mobile layout\nPin three links you actually use every morning",
+    body: "운동하기\n프로젝트 기획\n독서 30분\n저녁 약속",
     noteTone: "paper",
-    x: 24,
-    y: BOARD_TOP_SAFE_ZONE,
-    width: 290,
-    height: 238,
+    x: 64,
+    y: BOARD_TOP_SAFE_ZONE + 12,
+    width: 260,
+    height: 244,
   },
   {
     id: "links-core",
     type: "links",
-    title: "Quick links",
-    links: [
-      { id: "mail", label: "Mail", url: "https://mail.google.com" },
-      { id: "calendar", label: "Calendar", url: "https://calendar.google.com" },
-      { id: "music", label: "Focus playlist", url: "https://music.youtube.com" },
-    ],
-    x: 344,
-    y: BOARD_TOP_SAFE_ZONE,
-    width: 332,
-    height: 232,
+    title: "Links",
+    links: starterLinks,
+    x: 368,
+    y: BOARD_TOP_SAFE_ZONE + 4,
+    width: 430,
+    height: 244,
   },
   {
     id: "clock-main",
     type: "clock",
     title: "Clock",
-    timezoneLabel: "Seoul",
-    caption: "Open calm. Pick one thing. Start.",
-    x: 708,
-    y: BOARD_TOP_SAFE_ZONE,
-    width: 270,
-    height: 210,
+    timezoneLabel: "Local",
+    caption: "05.24    Fri",
+    x: 842,
+    y: BOARD_TOP_SAFE_ZONE + 4,
+    width: 252,
+    height: 244,
   },
   {
     id: "weather-main",
     type: "weather",
     title: "Weather",
     location: "Seoul",
-    condition: "Partly cloudy",
-    temperature: "18°",
-    high: "21°",
-    low: "12°",
-    note: "Light jacket morning, bright afternoon.",
-    x: 1010,
-    y: BOARD_TOP_SAFE_ZONE,
-    width: 276,
-    height: 210,
+    condition: "구름 조금",
+    temperature: "24°C",
+    high: "25°",
+    low: "16°",
+    note: "가벼운 산책하기 좋은 날",
+    x: 264,
+    y: 384,
+    width: 292,
+    height: 214,
   },
   {
     id: "markdown-board",
     type: "markdown",
-    title: "Pinned markdown",
-    source: "# Start page\nKeep the first screen quiet.\n\n- One strong action\n- Notes you will actually read\n- Links you open every day\n\n> Personal boards should feel owned, not administered.\n\nVisit [OpenAI](https://openai.com) later.",
-    x: 112,
-    y: 372,
-    width: 720,
-    height: 322,
+    title: "Markdown",
+    source: "## 오늘의 기록\n\n- 아이디어 정리\n- 디자인 레퍼런스 조사\n- 사용자 흐름 점검",
+    x: 590,
+    y: 360,
+    width: 390,
+    height: 238,
   },
 ];
 
@@ -200,7 +218,7 @@ function getMinimumSize(type: Widget["type"]) {
     case "weather":
       return { width: 220, height: 180 };
     case "links":
-      return { width: 250, height: 210 };
+      return { width: 330, height: 210 };
     case "markdown":
       return { width: 320, height: 260 };
     case "note":
@@ -249,7 +267,7 @@ function getWidgetStarterSize(type: Widget["type"]) {
   }
 
   if (type === "links") {
-    return { width: 290, height: 240 };
+    return { width: 430, height: 244 };
   }
 
   if (type === "markdown") {
@@ -299,6 +317,50 @@ function Icon({ name, className }: { name: IconName; className?: string }) {
       <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
         <path
           d="M6.4 10.7 5.3 9.6l2.6-2.6 1.1 1.1-2.6 2.6Zm-2-1.4a2.4 2.4 0 0 1 0-3.4l1.8-1.8a2.4 2.4 0 0 1 3.4 3.4L8.9 8.2 7.8 7.1l.7-.7a.8.8 0 0 0-1.1-1.1L5.6 7.1a.8.8 0 1 0 1.1 1.1l.7-.7 1.1 1.1-.7.7a2.4 2.4 0 0 1-3.4 0Zm5.4 2.6a2.4 2.4 0 0 1 0-3.4l.7-.7 1.1 1.1-.7.7a.8.8 0 1 0 1.1 1.1l1.8-1.8a.8.8 0 0 0-1.1-1.1l-.7.7-1.1-1.1.7-.7a2.4 2.4 0 1 1 3.4 3.4l-1.8 1.8a2.4 2.4 0 0 1-3.4 0Z"
+          fill="currentColor"
+        />
+      </svg>
+    );
+  }
+
+  if (name === "link") {
+    return (
+      <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
+        <path
+          d="M8.8 2.6h4.6v4.6h-1.5V5.1L7 10l-1-1 4.9-4.9H8.8V2.6ZM3.4 4.2h4.1v1.5H4.9v5.4h5.4V8.5h1.5v4.1H3.4V4.2Z"
+          fill="currentColor"
+        />
+      </svg>
+    );
+  }
+
+  if (name === "mail") {
+    return (
+      <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
+        <path
+          d="M2.4 4.1h11.2v7.8H2.4V4.1Zm1.5 1.5v.2L8 8.5l4.1-2.7v-.2H3.9Zm8.2 4L8 12.3 3.9 9.6v.8h8.2v-.8Z"
+          fill="currentColor"
+        />
+      </svg>
+    );
+  }
+
+  if (name === "calendar") {
+    return (
+      <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
+        <path
+          d="M4.3 2.2h1.4v1.3h4.6V2.2h1.4v1.3h1.5v10.3H2.8V3.5h1.5V2.2Zm-0.1 4.4v5.8h7.6V6.6H4.2Zm1.1 1h1.5V9H5.3V7.6Zm2.1 0h1.5V9H7.4V7.6Zm2.1 0H11V9H9.5V7.6Zm-4.2 2.2h1.5v1.4H5.3V9.8Zm2.1 0h1.5v1.4H7.4V9.8Z"
+          fill="currentColor"
+        />
+      </svg>
+    );
+  }
+
+  if (name === "music") {
+    return (
+      <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
+        <path
+          d="M11.6 2.4v8.2a2 2 0 1 1-1.5-1.9V5.4L6.2 6.2v5.3a2 2 0 1 1-1.5-1.9V4.8l6.9-1.4Z"
           fill="currentColor"
         />
       </svg>
@@ -414,15 +476,12 @@ function makeWidget(type: Widget["type"], index: number): Widget {
     return {
       id: createId("links"),
       type: "links",
-      title: "Fresh links",
-      links: [
-        { id: createId("link"), label: "Favorite place", url: "https://example.com" },
-        { id: createId("link"), label: "Another shortcut", url: "https://example.org" },
-      ],
+      title: "Links",
+      links: starterLinks.map((link) => ({ ...link, id: createId(link.id) })),
       x,
       y,
-      width: 290,
-      height: 240,
+      width: 430,
+      height: 244,
     };
   }
 
@@ -479,7 +538,15 @@ function themeClassName(theme: ThemeMode) {
     return styles.focus;
   }
 
+  if (theme === "canvas") {
+    return styles.canvas;
+  }
+
   return styles.cork;
+}
+
+function isThemeMode(value: unknown): value is ThemeMode {
+  return typeof value === "string" && themeModes.includes(value as ThemeMode);
 }
 
 export function PersonalMemoBoard() {
@@ -491,7 +558,7 @@ export function PersonalMemoBoard() {
   const [widgets, setWidgets] = useState<Widget[]>(initialWidgets);
   const [activeWidgetId, setActiveWidgetId] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState("Starter board loaded.");
-  const [now, setNow] = useState(() => new Date());
+  const [now, setNow] = useState<Date | null>(null);
   const [boardWidth, setBoardWidth] = useState(BOARD_BASE_WIDTH);
   const [openPanel, setOpenPanel] = useState<"theme" | "widgets" | null>(null);
   const [openNoteSettingsId, setOpenNoteSettingsId] = useState<string | null>(null);
@@ -503,7 +570,7 @@ export function PersonalMemoBoard() {
     if (saved) {
       try {
         const parsed = JSON.parse(saved) as StoredState;
-        if (parsed.theme && parsed.widgets) {
+        if (isThemeMode(parsed.theme) && parsed.widgets) {
           startTransition(() => {
             setTheme(parsed.theme);
             setWidgets(parsed.widgets);
@@ -519,6 +586,8 @@ export function PersonalMemoBoard() {
   }, []);
 
   useEffect(() => {
+    setNow(new Date());
+
     const intervalId = window.setInterval(() => {
       setNow(new Date());
     }, 1000);
@@ -750,12 +819,17 @@ export function PersonalMemoBoard() {
   const isStackedLayout = boardWidth <= BOARD_STACK_BREAKPOINT;
   const boardScale = isStackedLayout ? 1 : Math.min(1, boardWidth / BOARD_BASE_WIDTH);
   const boardHeight = Math.max(720, ...widgets.map((widget) => widget.y + widget.height + 48)) * boardScale;
-  const clock = formatClock(now);
+  const displayNow = now ?? new Date(0);
+  const isClockLive = now !== null;
+  const clock = formatClock(displayNow);
+  const hourAngle = isClockLive ? ((displayNow.getHours() % 12) + displayNow.getMinutes() / 60) * 30 : 0;
+  const minuteAngle = isClockLive ? displayNow.getMinutes() * 6 : 0;
+  const secondAngle = isClockLive ? displayNow.getSeconds() * 6 : 0;
   const statusLabel = compactStatusLabel(saveStatus);
   const placementSize = placingWidgetType ? getWidgetStarterSize(placingWidgetType) : null;
 
   return (
-    <main className={styles.page}>
+    <main className={`${styles.page} ${themeClassName(theme)}`}>
       <header className={styles.pageHeader}>
         <div className={styles.headerCopy}>
           <p className={styles.headerEyebrow}>Personal dashboard</p>
@@ -765,18 +839,46 @@ export function PersonalMemoBoard() {
           </div>
         </div>
 
-        <button
-          aria-expanded={openPanel === "theme"}
-          aria-label="Open theme chooser"
-          className={openPanel === "theme" ? styles.themeButtonActive : styles.themeButton}
-          onClick={() => {
-            setOpenPanel((currentPanel) => (currentPanel === "theme" ? null : "theme"));
-            setPlacingWidgetType(null);
-          }}
-          type="button"
-        >
-          <Icon className={styles.controlIcon} name="theme" />
-        </button>
+        <div className={styles.themeDock}>
+          <button
+            aria-expanded={openPanel === "theme"}
+            aria-label="Open theme chooser"
+            className={openPanel === "theme" ? styles.themeButtonActive : styles.themeButton}
+            onClick={() => {
+              setOpenPanel((currentPanel) => (currentPanel === "theme" ? null : "theme"));
+              setPlacingWidgetType(null);
+            }}
+            type="button"
+          >
+            <Icon className={styles.controlIcon} name="theme" />
+            <span className={styles.themeButtonLabel}>Theme</span>
+          </button>
+
+          {openPanel === "theme" ? (
+            <section className={styles.themePanel}>
+              <div className={styles.controlSection}>
+                <div className={styles.segmentedControl}>
+                  {themeModes.map((mode) => (
+                    <button
+                      className={mode === theme ? styles.segmentActive : styles.segment}
+                      key={mode}
+                      onClick={() => {
+                        startTransition(() => {
+                          setTheme(mode);
+                        });
+                        setOpenPanel(null);
+                      }}
+                      type="button"
+                    >
+                      <Icon className={styles.pillIcon} name="theme" />
+                      {themeLabels[mode]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </section>
+          ) : null}
+        </div>
       </header>
 
       <span className={styles.saveBadge}>
@@ -784,37 +886,12 @@ export function PersonalMemoBoard() {
         <span>{statusLabel}</span>
       </span>
 
-      {openPanel === "theme" ? (
-        <section className={styles.themePanel}>
-          <div className={styles.controlSection}>
-            <div className={styles.segmentedControl}>
-              {Object.entries(themeLabels).map(([mode, label]) => (
-                <button
-                  className={mode === theme ? styles.segmentActive : styles.segment}
-                  key={mode}
-                  onClick={() => {
-                    startTransition(() => {
-                      setTheme(mode as ThemeMode);
-                    });
-                    setOpenPanel(null);
-                  }}
-                  type="button"
-                >
-                  <Icon className={styles.pillIcon} name="theme" />
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </section>
-      ) : null}
-
       <section className={styles.boardFrame}>
         <div
-          className={`${styles.board} ${themeClassName(theme)} ${isStackedLayout ? styles.boardStacked : ""}`}
+          className={`${styles.board} ${isStackedLayout ? styles.boardStacked : ""}`}
           ref={boardRef}
           style={{
-            minHeight: isStackedLayout ? undefined : `max(${Math.round(boardHeight)}px, calc(100vh - 12rem))`,
+            minHeight: isStackedLayout ? undefined : `max(${Math.round(boardHeight)}px, 100dvh)`,
           }}
         >
           {placingWidgetType && !isStackedLayout ? (
@@ -840,23 +917,71 @@ export function PersonalMemoBoard() {
             </div>
           ) : null}
 
-          {widgets.map((widget) => (
-            <article
-              className={`${styles.widget} ${activeWidgetId === widget.id ? styles.widgetActive : ""} ${
-                widget.type === "note" ? styles[`noteTone${widget.noteTone[0].toUpperCase()}${widget.noteTone.slice(1)}`] : ""
-              }`}
-              key={widget.id}
-              style={
-                isStackedLayout
-                  ? undefined
-                  : {
-                      left: widget.x * boardScale,
-                      top: widget.y * boardScale,
-                      width: widget.width * boardScale,
-                      height: widget.height * boardScale,
-                    }
-              }
-            >
+          {widgets.map((widget) => {
+            const widgetClassName = `${styles.widget} ${activeWidgetId === widget.id ? styles.widgetActive : ""} ${
+              widget.type === "note" ? styles[`noteTone${widget.noteTone[0].toUpperCase()}${widget.noteTone.slice(1)}`] : ""
+            }`;
+            const widgetStyle = isStackedLayout
+              ? undefined
+              : {
+                  left: widget.x * boardScale,
+                  top: widget.y * boardScale,
+                  width: widget.width * boardScale,
+                  height: widget.height * boardScale,
+                };
+
+            if (widget.type === "links") {
+              return (
+                <article className={widgetClassName} key={widget.id} style={widgetStyle}>
+                  <header
+                    className={`${styles.widgetHeader} ${styles.widgetHeaderCompact} ${isStackedLayout ? styles.widgetHeaderStatic : ""}`}
+                    onPointerDown={(event) => beginInteraction(widget, "move", event)}
+                  >
+                    <input
+                      aria-label="Widget title"
+                      className={styles.widgetTitleInput}
+                      onChange={(event) =>
+                        updateWidget(widget.id, (currentWidget) => ({
+                          ...currentWidget,
+                          title: event.target.value,
+                        }))
+                      }
+                      value={widget.title}
+                    />
+                    <button
+                      aria-label="Remove widget"
+                      className={styles.iconButton}
+                      onClick={() => removeWidget(widget.id)}
+                      onPointerDown={(event) => event.stopPropagation()}
+                      type="button"
+                    >
+                      <Icon className={styles.iconSvg} name="trash" />
+                    </button>
+                  </header>
+                  <div className={styles.linksGrid}>
+                    {widget.links.map((link) => (
+                      <a
+                        aria-label={`Open ${link.label}`}
+                        className={styles.linkTile}
+                        href={link.url}
+                        key={link.id}
+                        rel="noreferrer"
+                        target="_blank"
+                        title={link.label}
+                      >
+                        <span className={`${styles.linkMark} ${styles[`linkTone${link.tone[0].toUpperCase()}${link.tone.slice(1)}`]}`}>
+                          {link.mark}
+                        </span>
+                        <span className={styles.linkLabel}>{link.label}</span>
+                      </a>
+                    ))}
+                  </div>
+                </article>
+              );
+            }
+
+            return (
+              <article className={widgetClassName} key={widget.id} style={widgetStyle}>
               <header
                 className={`${styles.widgetHeader} ${isStackedLayout ? styles.widgetHeaderStatic : ""}`}
                 onPointerDown={(event) => beginInteraction(widget, "move", event)}
@@ -934,89 +1059,14 @@ export function PersonalMemoBoard() {
                       }
                       value={widget.body}
                     />
-                  </div>
-                ) : null}
-
-                {widget.type === "links" ? (
-                  <div className={styles.linksBody}>
-                    {widget.links.map((link) => (
-                      <div className={styles.linkEditor} key={link.id}>
-                        <input
-                          className={styles.linkInput}
-                          onChange={(event) =>
-                            updateWidget(widget.id, (currentWidget) => {
-                              if (currentWidget.type !== "links") {
-                                return currentWidget;
-                              }
-
-                              return {
-                                ...currentWidget,
-                                links: currentWidget.links.map((currentLink) =>
-                                  currentLink.id === link.id
-                                    ? { ...currentLink, label: event.target.value }
-                                    : currentLink,
-                                ),
-                              };
-                            })
-                          }
-                          value={link.label}
-                        />
-                        <input
-                          className={styles.linkInput}
-                          onChange={(event) =>
-                            updateWidget(widget.id, (currentWidget) => {
-                              if (currentWidget.type !== "links") {
-                                return currentWidget;
-                              }
-
-                              return {
-                                ...currentWidget,
-                                links: currentWidget.links.map((currentLink) =>
-                                  currentLink.id === link.id
-                                    ? { ...currentLink, url: event.target.value }
-                                    : currentLink,
-                                ),
-                              };
-                            })
-                          }
-                          value={link.url}
-                        />
-                        <a
-                          aria-label={`Open ${link.label}`}
-                          className={styles.linkPreview}
-                          href={link.url}
-                          rel="noreferrer"
-                          target="_blank"
-                        >
-                          <Icon className={styles.linkPreviewIcon} name="open" />
-                        </a>
-                      </div>
-                    ))}
-                    <button
-                      className={styles.inlineButton}
-                      onClick={() =>
-                        updateWidget(widget.id, (currentWidget) => {
-                          if (currentWidget.type !== "links") {
-                            return currentWidget;
-                          }
-
-                          return {
-                            ...currentWidget,
-                            links: [
-                              ...currentWidget.links,
-                              {
-                                id: createId("link"),
-                                label: "New shortcut",
-                                url: "https://example.com",
-                              },
-                            ],
-                          };
-                        })
-                      }
-                      type="button"
-                    >
-                      <Icon className={styles.pillIcon} name="add" />
-                    </button>
+                    <div className={styles.noteChecklist} aria-hidden="true">
+                      {widget.body.split("\n").filter(Boolean).map((line) => (
+                        <span className={styles.noteCheckRow} key={line}>
+                          <span className={styles.noteBox} />
+                          <span>{line}</span>
+                        </span>
+                      ))}
+                    </div>
                   </div>
                 ) : null}
 
@@ -1046,16 +1096,38 @@ export function PersonalMemoBoard() {
 
                 {widget.type === "clock" ? (
                   <div className={styles.clockCard}>
-                    <p className={styles.clockLocation}>{widget.timezoneLabel}</p>
-                    <strong className={styles.clockTime}>{clock.time}</strong>
+                    <div className={styles.analogClock} aria-hidden="true">
+                      {Array.from({ length: 12 }, (_, index) => (
+                        <span
+                          className={styles.clockTick}
+                          key={index}
+                          style={{ transform: `rotate(${index * 30}deg) translateY(-4.3rem)` }}
+                        />
+                      ))}
+                      {isClockLive ? (
+                        <>
+                          <span className={styles.clockHandHour} style={{ transform: `rotate(${hourAngle}deg)` }} />
+                          <span className={styles.clockHandMinute} style={{ transform: `rotate(${minuteAngle}deg)` }} />
+                          <span className={styles.clockHandSecond} style={{ transform: `rotate(${secondAngle}deg)` }} />
+                          <span className={styles.clockPin} />
+                        </>
+                      ) : null}
+                    </div>
+                    <div className={styles.digitalClock}>
+                      <strong className={styles.clockTime}>{clock.time}</strong>
+                      <p className={styles.clockCaption}>{widget.caption}</p>
+                    </div>
                     <p className={styles.clockDate}>{clock.date}</p>
-                    <p className={styles.clockCaption}>{widget.caption}</p>
                   </div>
                 ) : null}
 
                 {widget.type === "weather" ? (
                   <div className={styles.weatherCard}>
                     <div className={styles.weatherHeader}>
+                      <div className={styles.weatherIcon} aria-hidden="true">
+                        <span className={styles.weatherSun} />
+                        <span className={styles.weatherCloud} />
+                      </div>
                       <div>
                         <p className={styles.weatherLocation}>{widget.location}</p>
                         <p className={styles.weatherCondition}>{widget.condition}</p>
@@ -1081,7 +1153,8 @@ export function PersonalMemoBoard() {
                 type="button"
               />
             </article>
-          ))}
+            );
+          })}
         </div>
       </section>
 
@@ -1090,15 +1163,21 @@ export function PersonalMemoBoard() {
           <div className={styles.floatingAddPanel}>
             <div className={styles.actionGrid}>
               {addableWidgetTypes.map((widgetType) => (
-                <button
-                  aria-label={widgetType.label}
-                  className={styles.widgetPickerButton}
-                  key={widgetType.type}
-                  onClick={() => beginPlacement(widgetType.type)}
-                  type="button"
-                >
-                  <Icon className={styles.widgetPickerIcon} name={widgetTypeIcons[widgetType.type]} />
-                </button>
+                <span className={styles.widgetPickerItem} key={widgetType.type}>
+                  <button
+                    aria-describedby={`widget-tooltip-${widgetType.type}`}
+                    aria-label={widgetType.label}
+                    className={styles.widgetPickerButton}
+                    onClick={() => beginPlacement(widgetType.type)}
+                    title={widgetType.tooltip}
+                    type="button"
+                  >
+                    <Icon className={styles.widgetPickerIcon} name={widgetTypeIcons[widgetType.type]} />
+                  </button>
+                  <span className={styles.widgetTooltip} id={`widget-tooltip-${widgetType.type}`} role="tooltip">
+                    {widgetType.tooltip}
+                  </span>
+                </span>
               ))}
             </div>
           </div>
