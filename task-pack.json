@@ -19,7 +19,8 @@
     "docs/design/art-direction.kr.md",
     "docs/design/ui-principles.kr.md",
     "docs/design/browser-review.kr.md",
-    "docs/architecture/why.kr.md"
+    "docs/architecture/why.kr.md",
+    "docs/prompting/prompt-context.kr.md"
   ],
   "acceptance_criteria": [
     "active exec plan이 최신 상태다.",
@@ -39,7 +40,8 @@
     "docs/design/browser-review.kr.md",
     "docs/build-journal.kr.md",
     "docs/architecture/why.kr.md",
-    "docs/retrospectives/harness-feedback.kr.md"
+    "docs/retrospectives/harness-feedback.kr.md",
+    "docs/prompting/prompt-context.kr.md"
   ],
   "approval_required": false
 }

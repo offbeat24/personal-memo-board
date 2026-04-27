@@ -17,6 +17,7 @@
 ## Repo Map
 
 - Product spec: `docs/product/product-spec.kr.md`
+- Prompt context: `docs/prompting/prompt-context.kr.md`
 - Art direction: `docs/design/art-direction.kr.md`
 - UI principles: `docs/design/ui-principles.kr.md`
 - Browser review checklist: `docs/design/browser-review.kr.md`
@@ -34,7 +35,7 @@
 2. Create or switch to a branch like `feature/BOOTSTRAP-001-init`.
 3. Use Node `20.19.6` before npm commands.
 4. Run `python3 scripts/harness.py pre-task`.
-5. Read the active exec plan, product spec, art direction, UI principles, and browser review checklist before editing code.
+5. Read the active exec plan, product spec, prompt context, art direction, UI principles, and browser review checklist before editing code.
 6. Keep work inside the current task scope.
 7. Use `<type>: <subject>` commit messages with the repo commit template and commit-msg hook.
 8. Before stopping, run `python3 scripts/harness.py pre-complete`.
