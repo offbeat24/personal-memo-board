@@ -11,11 +11,16 @@
 ## 컴포넌트 규칙
 
 - widgets must be easy to move and resize with clear affordances
+- all board widgets keep a resize affordance by default unless a task explicitly removes resizing for a specific widget type
+- widget headers should stay visually quiet; destructive and configuration actions should use compact icon controls with clear accessible labels
+- widget settings surfaces should render at board level rather than inside clipped widget bodies, so small widgets can still expose complete controls
 - memo cards should feel tactile but still render text sharply
 - personalization controls should stay understandable even when powerful
 - theme controls should stay outside the board as a lightweight fixed affordance, while add-widget controls should belong to the board itself
 - the page header should feel like a personal greeting, with the theme affordance attached to the header rather than floating as a separate control
 - weather and clock widgets should support glanceable reading first
+- clock and weather widgets should enforce mode-specific minimum screen sizes so resized cards keep all required information visible even when the board is scaled down
+- link widgets should use a compact clip-style inventory launcher by default; individual link icons can be pulled out, moved on the board, and dropped back into the launcher or open inventory, but only the inventory panel itself should resize
 - markdown cards should maintain typographic hierarchy without looking like a document editor
 
 ## 모션 원칙
@@ -23,6 +28,7 @@
 - style: restrained tactile transitions
 - emphasis: widget placement, card pickup, and theme switching should feel physical without slowing down daily use
 - interaction_rule: animations should confirm movement and placement rather than call attention to themselves
+- link_inventory_rule: collecting loose link icons should use a short return animation before the inventory count updates
 
 ## 반응형 규칙
 
