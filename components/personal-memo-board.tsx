@@ -1,14 +1,25 @@
 "use client";
 
-import { startTransition, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import {
+  startTransition,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import { MiniMarkdown } from "./mini-markdown";
 import styles from "./personal-memo-board.module.css";
 
 type ThemeMode = "cork" | "desk" | "focus" | "canvas";
 
-type BaseWidget = {
+type ActiveWidgetType = "note" | "link" | "linkGroup" | "markdown" | "clock" | "weather";
+type StoredWidgetType = ActiveWidgetType | "links";
+
+type BaseWidget<TType extends StoredWidgetType = ActiveWidgetType> = {
   id: string;
-  type: "note" | "links" | "markdown" | "clock" | "weather";
+  type: TType;
   title: string;
   x: number;
   y: number;
@@ -16,7 +27,7 @@ type BaseWidget = {
   height: number;
 };
 
-type NoteWidget = BaseWidget & {
+type NoteWidget = BaseWidget<"note"> & {
   type: "note";
   body: string;
   noteTone: "paper" | "cream" | "sage";
@@ -30,23 +41,39 @@ type LinkItem = {
   tone: "mail" | "calendar" | "notion" | "youtube" | "drive" | "github" | "blog" | "photos";
 };
 
-type LinksWidget = BaseWidget & {
-  type: "links";
+type LinkWidget = BaseWidget<"link"> &
+  LinkItem & {
+    type: "link";
+  };
+
+type LinkGroupWidget = BaseWidget<"linkGroup"> & {
+  type: "linkGroup";
   links: LinkItem[];
+  inventoryWidth?: number;
+  inventoryHeight?: number;
 };
 
-type MarkdownWidget = BaseWidget & {
+type LegacyLinksWidget = BaseWidget<"links"> & {
+  type: "links";
+  links: LinkItem[];
+  isCollapsed?: boolean;
+  view?: "grid" | "list" | "compact";
+};
+
+type MarkdownWidget = BaseWidget<"markdown"> & {
   type: "markdown";
   source: string;
 };
 
-type ClockWidget = BaseWidget & {
+type ClockWidget = BaseWidget<"clock"> & {
   type: "clock";
   timezoneLabel: string;
+  timezone?: string;
   caption: string;
+  view?: "analog" | "digital" | "compact";
 };
 
-type WeatherWidget = BaseWidget & {
+type WeatherWidget = BaseWidget<"weather"> & {
   type: "weather";
   location: string;
   condition: string;
@@ -54,18 +81,20 @@ type WeatherWidget = BaseWidget & {
   high: string;
   low: string;
   note: string;
+  view?: "summary" | "detail" | "compact";
 };
 
-type Widget = NoteWidget | LinksWidget | MarkdownWidget | ClockWidget | WeatherWidget;
+type Widget = NoteWidget | LinkWidget | LinkGroupWidget | MarkdownWidget | ClockWidget | WeatherWidget;
+type StoredWidget = Widget | LegacyLinksWidget;
 
 type StoredState = {
   theme: ThemeMode;
-  widgets: Widget[];
+  widgets: StoredWidget[];
 };
 
 type InteractionState = {
   widgetId: string;
-  mode: "move" | "resize";
+  mode: "move" | "resize" | "inventoryResize";
   startPointerX: number;
   startPointerY: number;
   startX: number;
@@ -77,6 +106,18 @@ type InteractionState = {
 type PlacementPoint = {
   x: number;
   y: number;
+};
+
+type PopoverPlacement = {
+  left: number;
+  top: number;
+};
+
+type InventoryDragState = {
+  groupId: string;
+  link: LinkItem;
+  pointerX: number;
+  pointerY: number;
 };
 
 type IconName =
@@ -95,12 +136,18 @@ type IconName =
   | "palette"
   | "check"
   | "trash"
-  | "sliders";
+  | "sliders"
+  | "edit"
+  | "settings"
+  | "collapse"
+  | "clip";
 
-const STORAGE_KEY = "personal-memo-board/v7";
+const STORAGE_KEY = "personal-memo-board/v10";
 const BOARD_BASE_WIDTH = 1360;
 const BOARD_STACK_BREAKPOINT = 980;
 const BOARD_TOP_SAFE_ZONE = 92;
+const LINK_ICON_WIDTH = 82;
+const LINK_ICON_HEIGHT = 86;
 
 const themeLabels: Record<ThemeMode, string> = {
   cork: "Refined cork",
@@ -113,7 +160,7 @@ const themeModes = Object.keys(themeLabels) as ThemeMode[];
 
 const addableWidgetTypes: Array<{ type: Widget["type"]; label: string; tooltip: string }> = [
   { type: "note", label: "Add note", tooltip: "짧은 메모를 붙이는 위젯" },
-  { type: "links", label: "Add links", tooltip: "자주 여는 링크 바로가기 모음" },
+  { type: "linkGroup", label: "Add link inventory", tooltip: "링크를 담아두고 꺼내는 클립 인벤토리" },
   { type: "markdown", label: "Add markdown", tooltip: "마크다운 글을 편집하고 미리보는 카드" },
   { type: "clock", label: "Add clock", tooltip: "현재 시간을 크게 보여주는 시계" },
   { type: "weather", label: "Add weather", tooltip: "날씨와 기온을 한눈에 보는 카드" },
@@ -121,13 +168,66 @@ const addableWidgetTypes: Array<{ type: Widget["type"]; label: string; tooltip: 
 
 const widgetTypeIcons: Record<Widget["type"], IconName> = {
   note: "note",
-  links: "links",
+  link: "link",
+  linkGroup: "clip",
   markdown: "markdown",
   clock: "clock",
   weather: "weather",
 };
 
 const dashboardOwnerName = "시현";
+
+const clockZones = [
+  { label: "현재 위치", value: "local" },
+  { label: "Seoul", value: "Asia/Seoul" },
+  { label: "Tokyo", value: "Asia/Tokyo" },
+  { label: "New York", value: "America/New_York" },
+  { label: "London", value: "Europe/London" },
+  { label: "UTC", value: "UTC" },
+];
+
+const weatherProfiles = [
+  {
+    location: "Seoul",
+    condition: "구름 조금",
+    temperature: "24°C",
+    high: "25°",
+    low: "16°",
+    note: "가벼운 산책하기 좋은 날",
+  },
+  {
+    location: "Tokyo",
+    condition: "맑음",
+    temperature: "23°C",
+    high: "26°",
+    low: "18°",
+    note: "습도는 낮고 오후 햇살이 강해요",
+  },
+  {
+    location: "New York",
+    condition: "비 예보",
+    temperature: "16°C",
+    high: "19°",
+    low: "11°",
+    note: "작은 우산을 챙기면 좋아요",
+  },
+  {
+    location: "London",
+    condition: "흐림",
+    temperature: "13°C",
+    high: "15°",
+    low: "9°",
+    note: "바람이 차서 겉옷이 필요해요",
+  },
+  {
+    location: "Sydney",
+    condition: "쾌청",
+    temperature: "21°C",
+    high: "24°",
+    low: "17°",
+    note: "저녁까지 온화한 날씨",
+  },
+];
 
 const starterLinks: LinkItem[] = [
   { id: "mail", label: "Mail", url: "https://mail.google.com", mark: "M", tone: "mail" },
@@ -153,21 +253,25 @@ const initialWidgets: Widget[] = [
     height: 244,
   },
   {
-    id: "links-core",
-    type: "links",
+    id: "link-stack",
+    type: "linkGroup",
     title: "Links",
     links: starterLinks,
-    x: 368,
+    x: 360,
     y: BOARD_TOP_SAFE_ZONE + 4,
-    width: 430,
-    height: 244,
+    width: LINK_ICON_WIDTH,
+    height: LINK_ICON_HEIGHT,
+    inventoryWidth: 360,
+    inventoryHeight: 280,
   },
   {
     id: "clock-main",
     type: "clock",
     title: "Clock",
-    timezoneLabel: "Local",
-    caption: "05.24    Fri",
+    timezoneLabel: "현재 위치",
+    timezone: "local",
+    caption: "현재 시간",
+    view: "analog",
     x: 842,
     y: BOARD_TOP_SAFE_ZONE + 4,
     width: 252,
@@ -183,6 +287,7 @@ const initialWidgets: Widget[] = [
     high: "25°",
     low: "16°",
     note: "가벼운 산책하기 좋은 날",
+    view: "summary",
     x: 264,
     y: 384,
     width: 292,
@@ -212,33 +317,280 @@ function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
 }
 
-function getMinimumSize(type: Widget["type"]) {
-  switch (type) {
-    case "clock":
-    case "weather":
-      return { width: 220, height: 180 };
-    case "links":
-      return { width: 330, height: 210 };
-    case "markdown":
-      return { width: 320, height: 260 };
-    case "note":
-    default:
-      return { width: 240, height: 220 };
+function getMinimumSize(widget: Widget) {
+  if (widget.type === "link" || widget.type === "linkGroup") {
+    return { width: LINK_ICON_WIDTH, height: LINK_ICON_HEIGHT };
+  }
+
+  return getOptimalSize(widget);
+}
+
+function getResizeMinimumSize(widget: Widget, scale: number) {
+  const minimumSize = getMinimumSize(widget);
+
+  if (widget.type === "clock" || widget.type === "weather") {
+    return {
+      width: Math.ceil(minimumSize.width / Math.max(scale, 0.1)),
+      height: Math.ceil(minimumSize.height / Math.max(scale, 0.1)),
+    };
+  }
+
+  return minimumSize;
+}
+
+function getRenderedMinimumSize(widget: Widget, scale: number) {
+  const minimumSize = getMinimumSize(widget);
+
+  if (widget.type === "clock" || widget.type === "weather") {
+    return minimumSize;
+  }
+
+  return {
+    width: minimumSize.width * scale,
+    height: minimumSize.height * scale,
+  };
+}
+
+function getOptimalSize(widget: Widget) {
+  if (widget.type === "clock") {
+    const view = widget.view ?? "analog";
+
+    if (view === "digital") {
+      return { width: 320, height: 180 };
+    }
+
+    if (view === "compact") {
+      return { width: 340, height: 170 };
+    }
+
+    return { width: 300, height: 260 };
+  }
+
+  if (widget.type === "weather") {
+    const view = widget.view ?? "summary";
+
+    if (view === "compact") {
+      return { width: 260, height: 144 };
+    }
+
+    if (view === "detail") {
+      return { width: 320, height: 244 };
+    }
+
+    return { width: 300, height: 200 };
+  }
+
+  if (widget.type === "markdown") {
+    return { width: 320, height: 260 };
+  }
+
+  return { width: 240, height: 220 };
+}
+
+function withOptimalSize<TWidget extends Widget>(widget: TWidget): TWidget {
+  const optimalSize = getOptimalSize(widget);
+
+  return {
+    ...widget,
+    width: optimalSize.width,
+    height: optimalSize.height,
+  };
+}
+
+function getInventoryMinimumSize() {
+  return { width: 320, height: 240 };
+}
+
+function withMinimumSize<TWidget extends Widget>(widget: TWidget): TWidget {
+  const minimumSize = getMinimumSize(widget);
+
+  return {
+    ...widget,
+    width: Math.max(widget.width, minimumSize.width),
+    height: Math.max(widget.height, minimumSize.height),
+  };
+}
+
+function normalizeTimezone(timezone?: string) {
+  return timezone && timezone !== "local" ? timezone : undefined;
+}
+
+function formatClock(now: Date, timezone?: string) {
+  const timeZone = normalizeTimezone(timezone);
+  const timeOptions: Intl.DateTimeFormatOptions = {
+    hour: "2-digit",
+    minute: "2-digit",
+    ...(timeZone ? { timeZone } : {}),
+  };
+  const dateOptions: Intl.DateTimeFormatOptions = {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    ...(timeZone ? { timeZone } : {}),
+  };
+  const partsOptions: Intl.DateTimeFormatOptions = {
+    hour: "numeric",
+    minute: "numeric",
+    second: "numeric",
+    hourCycle: "h23",
+    ...(timeZone ? { timeZone } : {}),
+  };
+
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", partsOptions)
+      .formatToParts(now)
+      .reduce<Record<string, number>>((values, part) => {
+        if (part.type === "hour" || part.type === "minute" || part.type === "second") {
+          values[part.type] = Number(part.value);
+        }
+
+        return values;
+      }, {});
+
+    return {
+      time: new Intl.DateTimeFormat("ko-KR", timeOptions).format(now),
+      date: new Intl.DateTimeFormat("ko-KR", dateOptions).format(now),
+      hour: parts.hour ?? now.getHours(),
+      minute: parts.minute ?? now.getMinutes(),
+      second: parts.second ?? now.getSeconds(),
+    };
+  } catch {
+    return formatClock(now, "local");
   }
 }
 
-function formatClock(now: Date) {
-  return {
-    time: new Intl.DateTimeFormat("ko-KR", {
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(now),
-    date: new Intl.DateTimeFormat("ko-KR", {
-      weekday: "long",
-      month: "long",
-      day: "numeric",
-    }).format(now),
-  };
+function getFaviconUrl(url: string) {
+  try {
+    return new URL("/favicon.ico", url).toString();
+  } catch {
+    return "";
+  }
+}
+
+function getHostLabel(url: string) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "URL";
+  }
+}
+
+function getClockZoneLabel(widget: ClockWidget) {
+  if (widget.timezone === "local" || widget.timezoneLabel === "Local" || widget.timezoneLabel === "Local time") {
+    return "현재 위치";
+  }
+
+  return widget.timezoneLabel;
+}
+
+function normalizeWidget(widget: Widget): Widget {
+  if (widget.type === "link") {
+    return {
+      ...widget,
+      title: widget.title || widget.label,
+      label: widget.label || widget.title || getHostLabel(widget.url),
+      mark: widget.mark || widget.label?.slice(0, 2).toUpperCase() || "L",
+      tone: widget.tone ?? "blog",
+      width: LINK_ICON_WIDTH,
+      height: LINK_ICON_HEIGHT,
+    };
+  }
+
+  if (widget.type === "linkGroup") {
+    const inventoryMinimumSize = getInventoryMinimumSize();
+
+    return {
+      ...widget,
+      links: widget.links ?? [],
+      width: LINK_ICON_WIDTH,
+      height: LINK_ICON_HEIGHT,
+      inventoryWidth: Math.max(widget.inventoryWidth ?? 360, inventoryMinimumSize.width),
+      inventoryHeight: Math.max(widget.inventoryHeight ?? 280, inventoryMinimumSize.height),
+    };
+  }
+
+  if (widget.type === "clock") {
+    const hasNewSettings = widget.view !== undefined || widget.timezone !== undefined;
+    const timezone = widget.timezone ?? "local";
+    const zoneLabel = clockZones.find((zone) => zone.value === timezone)?.label ?? widget.timezoneLabel;
+
+    return withMinimumSize({
+      ...widget,
+      timezone,
+      timezoneLabel: widget.timezoneLabel === "Local" || widget.timezoneLabel === "Local time" ? zoneLabel : widget.timezoneLabel,
+      caption: hasNewSettings && widget.caption !== "Local time" ? widget.caption : "현재 시간",
+      view: widget.view ?? "analog",
+    });
+  }
+
+  if (widget.type === "weather") {
+    return withMinimumSize({
+      ...widget,
+      view: widget.view ?? "summary",
+    });
+  }
+
+  return withMinimumSize(widget);
+}
+
+function migrateLegacyLinksWidget(widget: LegacyLinksWidget): LinkGroupWidget {
+  return normalizeWidget({
+    id: widget.id,
+    type: "linkGroup",
+    title: widget.title || "Links",
+    links: widget.links,
+    x: widget.x,
+    y: widget.y,
+    width: LINK_ICON_WIDTH,
+    height: LINK_ICON_HEIGHT,
+    inventoryWidth: 360,
+    inventoryHeight: 280,
+  }) as LinkGroupWidget;
+}
+
+function normalizeStoredWidgets(storedWidgets: StoredWidget[]): Widget[] {
+  const normalizedWidgets = storedWidgets.flatMap((widget) => {
+    if (widget.type === "links") {
+      return migrateLegacyLinksWidget(widget);
+    }
+
+    return normalizeWidget(widget);
+  });
+
+  const hasLinkGroup = normalizedWidgets.some((widget) => widget.type === "linkGroup");
+
+  if (hasLinkGroup) {
+    return normalizedWidgets;
+  }
+
+  const looseLinks = normalizedWidgets.filter((widget): widget is LinkWidget => widget.type === "link");
+
+  if (looseLinks.length === 0) {
+    return normalizedWidgets;
+  }
+
+  const firstLink = looseLinks[0];
+  const looseLinkIds = new Set(looseLinks.map((widget) => widget.id));
+  const collectedGroup = normalizeWidget({
+    id: createId("link-group"),
+    type: "linkGroup",
+    title: "Links",
+    links: looseLinks.map((link) => ({
+      id: link.id,
+      label: link.label,
+      url: link.url,
+      mark: link.mark,
+      tone: link.tone,
+    })),
+    x: firstLink.x,
+    y: firstLink.y,
+    width: LINK_ICON_WIDTH,
+    height: LINK_ICON_HEIGHT,
+    inventoryWidth: 360,
+    inventoryHeight: 280,
+  });
+
+  return [collectedGroup, ...normalizedWidgets.filter((widget) => !looseLinkIds.has(widget.id))];
 }
 
 function compactStatusLabel(status: string) {
@@ -266,8 +618,8 @@ function getWidgetStarterSize(type: Widget["type"]) {
     return { width: 280, height: 230 };
   }
 
-  if (type === "links") {
-    return { width: 430, height: 244 };
+  if (type === "link" || type === "linkGroup") {
+    return { width: LINK_ICON_WIDTH, height: LINK_ICON_HEIGHT };
   }
 
   if (type === "markdown") {
@@ -275,10 +627,10 @@ function getWidgetStarterSize(type: Widget["type"]) {
   }
 
   if (type === "clock") {
-    return { width: 250, height: 190 };
+    return { width: 270, height: 244 };
   }
 
-  return { width: 248, height: 190 };
+  return { width: 274, height: 190 };
 }
 
 function Icon({ name, className }: { name: IconName; className?: string }) {
@@ -444,6 +796,47 @@ function Icon({ name, className }: { name: IconName; className?: string }) {
     );
   }
 
+  if (name === "settings") {
+    return (
+      <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
+        <path
+          d="M7.1 1.8h1.8l.35 1.55c.4.12.78.28 1.13.48l1.35-.86 1.28 1.28-.86 1.35c.2.35.36.73.48 1.13l1.55.35v1.8l-1.55.35a5.4 5.4 0 0 1-.48 1.13l.86 1.35-1.28 1.28-1.35-.86c-.35.2-.73.36-1.13.48L8.9 14.2H7.1l-.35-1.55a5.4 5.4 0 0 1-1.13-.48l-1.35.86-1.28-1.28.86-1.35a5.4 5.4 0 0 1-.48-1.13L1.8 8.9V7.1l1.55-.35c.12-.4.28-.78.48-1.13l-.86-1.35 1.28-1.28 1.35.86c.35-.2.73-.36 1.13-.48L7.1 1.8ZM8 5.55a2.45 2.45 0 1 0 0 4.9 2.45 2.45 0 0 0 0-4.9Zm0 1.45a1 1 0 1 1 0 2 1 1 0 0 1 0-2Z"
+          fill="currentColor"
+        />
+      </svg>
+    );
+  }
+
+  if (name === "edit") {
+    return (
+      <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
+        <path
+          d="M10.8 2.4 13.6 5 6.3 12.4l-3.4.8.8-3.4 7.1-7.4Zm-.8 2.2-5 5.2-.3 1.2 1.2-.3 5-5.1-.9-1ZM3.1 13h9.8v1.4H3.1V13Z"
+          fill="currentColor"
+        />
+      </svg>
+    );
+  }
+
+  if (name === "collapse") {
+    return (
+      <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
+        <path d="M3.2 5.3 8 10.1l4.8-4.8 1 1.1L8 12.2 2.2 6.4l1-1.1Z" fill="currentColor" />
+      </svg>
+    );
+  }
+
+  if (name === "clip") {
+    return (
+      <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
+        <path
+          d="M5.2 13.8a3.2 3.2 0 0 1-2.3-5.5l5.6-5.6a2.6 2.6 0 0 1 3.7 3.7l-5.5 5.5a1.8 1.8 0 0 1-2.6-2.6l5-5 1 1-5 5a.4.4 0 0 0 .6.6l5.5-5.5a1.2 1.2 0 0 0-1.7-1.7L3.9 9.3a1.8 1.8 0 0 0 2.6 2.6l5.9-5.9 1 1-5.9 5.9a3.2 3.2 0 0 1-2.3.9Z"
+          fill="currentColor"
+        />
+      </svg>
+    );
+  }
+
   return (
     <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
       <path
@@ -472,16 +865,36 @@ function makeWidget(type: Widget["type"], index: number): Widget {
     };
   }
 
-  if (type === "links") {
+  if (type === "link") {
+    const starterLink = starterLinks[index % starterLinks.length];
+
     return {
-      id: createId("links"),
-      type: "links",
-      title: "Links",
-      links: starterLinks.map((link) => ({ ...link, id: createId(link.id) })),
+      id: createId("link"),
+      type: "link",
+      title: starterLink.label,
+      label: starterLink.label,
+      url: starterLink.url,
+      mark: starterLink.mark,
+      tone: starterLink.tone,
       x,
       y,
-      width: 430,
-      height: 244,
+      width: LINK_ICON_WIDTH,
+      height: LINK_ICON_HEIGHT,
+    };
+  }
+
+  if (type === "linkGroup") {
+    return {
+      id: createId("link-group"),
+      type: "linkGroup",
+      title: "Link stack",
+      links: starterLinks.slice(0, 4).map((link) => ({ ...link, id: createId(link.id) })),
+      x,
+      y,
+      width: LINK_ICON_WIDTH,
+      height: LINK_ICON_HEIGHT,
+      inventoryWidth: 360,
+      inventoryHeight: 280,
     };
   }
 
@@ -503,12 +916,14 @@ function makeWidget(type: Widget["type"], index: number): Widget {
       id: createId("clock"),
       type: "clock",
       title: "Desk clock",
-      timezoneLabel: "Local time",
-      caption: "A small ritual for starting the day.",
+      timezoneLabel: "현재 위치",
+      timezone: "local",
+      caption: "현재 시간",
+      view: "analog",
       x,
       y,
-      width: 250,
-      height: 190,
+      width: 270,
+      height: 244,
     };
   }
 
@@ -522,9 +937,10 @@ function makeWidget(type: Widget["type"], index: number): Widget {
     high: "24°",
     low: "17°",
     note: "Replace with live weather in the auth and API slice.",
+    view: "summary",
     x,
     y,
-    width: 248,
+    width: 274,
     height: 190,
   };
 }
@@ -554,6 +970,8 @@ export function PersonalMemoBoard() {
   const interactionRef = useRef<InteractionState | null>(null);
   const hasHydratedRef = useRef(false);
   const saveTimerRef = useRef<number | null>(null);
+  const widgetsRef = useRef<Widget[]>(initialWidgets);
+  const openInventoryWidgetIdRef = useRef<string | null>("link-stack");
   const [theme, setTheme] = useState<ThemeMode>("cork");
   const [widgets, setWidgets] = useState<Widget[]>(initialWidgets);
   const [activeWidgetId, setActiveWidgetId] = useState<string | null>(null);
@@ -561,19 +979,33 @@ export function PersonalMemoBoard() {
   const [now, setNow] = useState<Date | null>(null);
   const [boardWidth, setBoardWidth] = useState(BOARD_BASE_WIDTH);
   const [openPanel, setOpenPanel] = useState<"theme" | "widgets" | null>(null);
-  const [openNoteSettingsId, setOpenNoteSettingsId] = useState<string | null>(null);
+  const [activeSettingsWidgetId, setActiveSettingsWidgetId] = useState<string | null>(null);
+  const [settingsPopoverPlacement, setSettingsPopoverPlacement] = useState<PopoverPlacement | null>(null);
+  const [openInventoryWidgetId, setOpenInventoryWidgetId] = useState<string | null>("link-stack");
+  const [inventoryDrag, setInventoryDrag] = useState<InventoryDragState | null>(null);
+  const [collectingLinkIds, setCollectingLinkIds] = useState<string[]>([]);
   const [placingWidgetType, setPlacingWidgetType] = useState<Widget["type"] | null>(null);
   const [placementPoint, setPlacementPoint] = useState<PlacementPoint | null>(null);
+  const activeInventoryWidget = widgets.find((widget): widget is LinkGroupWidget => widget.id === openInventoryWidgetId && widget.type === "linkGroup") ?? null;
+  const primaryInventoryWidget = activeInventoryWidget ?? widgets.find((widget): widget is LinkGroupWidget => widget.type === "linkGroup") ?? null;
 
   useEffect(() => {
-    const saved = window.localStorage.getItem(STORAGE_KEY);
+    widgetsRef.current = widgets;
+  }, [widgets]);
+
+  useEffect(() => {
+    openInventoryWidgetIdRef.current = openInventoryWidgetId;
+  }, [openInventoryWidgetId]);
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem(STORAGE_KEY) ?? window.localStorage.getItem("personal-memo-board/v7");
     if (saved) {
       try {
         const parsed = JSON.parse(saved) as StoredState;
         if (isThemeMode(parsed.theme) && parsed.widgets) {
           startTransition(() => {
             setTheme(parsed.theme);
-            setWidgets(parsed.widgets);
+            setWidgets(normalizeStoredWidgets(parsed.widgets));
             setSaveStatus("Loaded your saved board.");
           });
         }
@@ -646,6 +1078,19 @@ export function PersonalMemoBoard() {
 
   useEffect(() => {
     const handlePointerMove = (event: PointerEvent) => {
+      if (inventoryDrag) {
+        setInventoryDrag((currentDrag) =>
+          currentDrag
+            ? {
+                ...currentDrag,
+                pointerX: event.clientX,
+                pointerY: event.clientY,
+              }
+            : null,
+        );
+        return;
+      }
+
       const interaction = interactionRef.current;
       const board = boardRef.current;
 
@@ -675,7 +1120,23 @@ export function PersonalMemoBoard() {
             };
           }
 
-          const minimumSize = getMinimumSize(widget.type);
+          if (interaction.mode === "inventoryResize") {
+            if (widget.type !== "linkGroup") {
+              return widget;
+            }
+
+            const minimumSize = getInventoryMinimumSize();
+            const nextWidth = clamp(interaction.startWidth + deltaX, minimumSize.width, 620);
+            const nextHeight = clamp(interaction.startHeight + deltaY, minimumSize.height, 520);
+
+            return {
+              ...widget,
+              inventoryWidth: nextWidth,
+              inventoryHeight: nextHeight,
+            };
+          }
+
+          const minimumSize = getResizeMinimumSize(widget, scale);
           const nextWidth = clamp(
             interaction.startWidth + deltaX,
             minimumSize.width,
@@ -691,7 +1152,100 @@ export function PersonalMemoBoard() {
       );
     };
 
-    const handlePointerUp = () => {
+    const handlePointerUp = (event: PointerEvent) => {
+      if (inventoryDrag) {
+        const board = boardRef.current;
+
+        if (board) {
+          const boardRect = board.getBoundingClientRect();
+          const scale = boardWidth <= BOARD_STACK_BREAKPOINT ? 1 : Math.min(1, boardRect.width / BOARD_BASE_WIDTH);
+          const usableBoardWidth = boardRect.width / scale;
+          const nextX = clamp((event.clientX - boardRect.left) / scale - LINK_ICON_WIDTH / 2, 0, Math.max(usableBoardWidth - LINK_ICON_WIDTH, 0));
+          const nextY = clamp((event.clientY - boardRect.top) / scale - LINK_ICON_HEIGHT / 2, 0, 1600);
+          const movedLink = inventoryDrag.link;
+
+          setWidgets((currentWidgets) => [
+            ...currentWidgets.map((widget) => {
+              if (widget.id !== inventoryDrag.groupId || widget.type !== "linkGroup") {
+                return widget;
+              }
+
+              return {
+                ...widget,
+                links: widget.links.filter((link) => link.id !== movedLink.id),
+              };
+            }),
+            {
+              id: createId("link"),
+              type: "link",
+              title: movedLink.label,
+              label: movedLink.label,
+              url: movedLink.url,
+              mark: movedLink.mark,
+              tone: movedLink.tone,
+              x: nextX,
+              y: nextY,
+              width: LINK_ICON_WIDTH,
+              height: LINK_ICON_HEIGHT,
+            },
+          ]);
+        }
+
+        setInventoryDrag(null);
+        return;
+      }
+
+      const interaction = interactionRef.current;
+
+      const targetInventoryWidget = getPrimaryInventoryWidgetFromSnapshot();
+
+      if (interaction?.mode === "move" && targetInventoryWidget && isPointInsideInventoryPanel(event.clientX, event.clientY, targetInventoryWidget)) {
+        let absorbedLinkLabel = "";
+
+        setWidgets((currentWidgets) => {
+          const movedWidget = currentWidgets.find((widget): widget is LinkWidget => widget.id === interaction.widgetId && widget.type === "link");
+
+          if (!movedWidget) {
+            return currentWidgets;
+          }
+
+          absorbedLinkLabel = movedWidget.label;
+
+          return currentWidgets
+            .filter((widget) => widget.id !== movedWidget.id)
+            .map((widget) => {
+              if (widget.id !== targetInventoryWidget.id || widget.type !== "linkGroup") {
+                return widget;
+              }
+
+              const alreadyStored = widget.links.some((link) => link.id === movedWidget.id);
+              const insertIndex = getInventoryInsertIndex(event.clientX, event.clientY, widget);
+              const movedLink = {
+                id: movedWidget.id,
+                label: movedWidget.label,
+                url: movedWidget.url,
+                mark: movedWidget.mark,
+                tone: movedWidget.tone,
+              };
+              const nextLinks = [...widget.links];
+
+              if (!alreadyStored) {
+                nextLinks.splice(insertIndex, 0, movedLink);
+              }
+
+              return {
+                ...widget,
+                links: nextLinks,
+              };
+            });
+        });
+
+        if (absorbedLinkLabel) {
+          setSaveStatus(`${absorbedLinkLabel} collected.`);
+          setOpenInventoryWidgetId(targetInventoryWidget.id);
+        }
+      }
+
       interactionRef.current = null;
       setActiveWidgetId(null);
     };
@@ -703,7 +1257,143 @@ export function PersonalMemoBoard() {
       window.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("pointerup", handlePointerUp);
     };
-  }, [boardWidth]);
+  }, [boardWidth, inventoryDrag]);
+
+  function getPrimaryInventoryWidgetFromSnapshot() {
+    const currentWidgets = widgetsRef.current;
+    const openInventoryId = openInventoryWidgetIdRef.current;
+
+    return (
+      (openInventoryId
+        ? currentWidgets.find((widget): widget is LinkGroupWidget => widget.id === openInventoryId && widget.type === "linkGroup")
+        : null) ?? currentWidgets.find((widget): widget is LinkGroupWidget => widget.type === "linkGroup") ?? null
+    );
+  }
+
+  function isPointInsideInventoryPanel(clientX: number, clientY: number, inventoryWidget: LinkGroupWidget) {
+    const board = boardRef.current;
+
+    if (!board || boardWidth <= BOARD_STACK_BREAKPOINT) {
+      return false;
+    }
+
+    const boardRect = board.getBoundingClientRect();
+    const scale = Math.min(1, boardRect.width / BOARD_BASE_WIDTH);
+    const clipLeft = boardRect.left + inventoryWidget.x * scale;
+    const clipTop = boardRect.top + inventoryWidget.y * scale;
+    const isOnClip =
+      clientX >= clipLeft &&
+      clientX <= clipLeft + LINK_ICON_WIDTH * scale &&
+      clientY >= clipTop &&
+      clientY <= clipTop + LINK_ICON_HEIGHT * scale;
+
+    const panelLeft = boardRect.left + (inventoryWidget.x + LINK_ICON_WIDTH + 14) * scale;
+    const panelTop = boardRect.top + inventoryWidget.y * scale;
+    const panelWidth = (inventoryWidget.inventoryWidth ?? 360) * scale;
+    const panelHeight = (inventoryWidget.inventoryHeight ?? 280) * scale;
+    const isOnPanel =
+      openInventoryWidgetIdRef.current === inventoryWidget.id &&
+      clientX >= panelLeft &&
+      clientX <= panelLeft + panelWidth &&
+      clientY >= panelTop &&
+      clientY <= panelTop + panelHeight;
+
+    return isOnClip || isOnPanel;
+  }
+
+  function getInventoryInsertIndex(clientX: number, clientY: number, inventoryWidget: LinkGroupWidget) {
+    if (openInventoryWidgetIdRef.current !== inventoryWidget.id) {
+      return inventoryWidget.links.length;
+    }
+
+    const grid = document.querySelector<HTMLElement>(`[data-inventory-grid="${inventoryWidget.id}"]`);
+
+    if (!grid) {
+      return inventoryWidget.links.length;
+    }
+
+    const itemRects = Array.from(grid.querySelectorAll<HTMLElement>("[data-inventory-link]")).map((element, index) => ({
+      index,
+      rect: element.getBoundingClientRect(),
+    }));
+
+    if (itemRects.length === 0) {
+      return 0;
+    }
+
+    const rowTolerance = 8;
+    const rows = itemRects.reduce<Array<typeof itemRects>>((nextRows, item) => {
+      const row = nextRows.find((currentRow) => Math.abs(currentRow[0].rect.top - item.rect.top) <= rowTolerance);
+
+      if (row) {
+        row.push(item);
+      } else {
+        nextRows.push([item]);
+      }
+
+      return nextRows;
+    }, []);
+
+    const sortedRows = rows
+      .map((row) => row.sort((left, right) => left.rect.left - right.rect.left))
+      .sort((left, right) => left[0].rect.top - right[0].rect.top);
+    const targetRow =
+      sortedRows.find((row) => {
+        const rowTop = Math.min(...row.map((item) => item.rect.top));
+        const rowBottom = Math.max(...row.map((item) => item.rect.bottom));
+        return clientY >= rowTop - rowTolerance && clientY <= rowBottom + rowTolerance;
+      }) ??
+      sortedRows.reduce((closestRow, row) => {
+        const closestCenterY = (Math.min(...closestRow.map((item) => item.rect.top)) + Math.max(...closestRow.map((item) => item.rect.bottom))) / 2;
+        const rowCenterY = (Math.min(...row.map((item) => item.rect.top)) + Math.max(...row.map((item) => item.rect.bottom))) / 2;
+
+        return Math.abs(clientY - rowCenterY) < Math.abs(clientY - closestCenterY) ? row : closestRow;
+      }, sortedRows[0]);
+
+    if (clientY > Math.max(...sortedRows[sortedRows.length - 1].map((item) => item.rect.bottom)) + rowTolerance) {
+      return inventoryWidget.links.length;
+    }
+
+    for (const item of targetRow) {
+      const centerX = item.rect.left + item.rect.width / 2;
+
+      if (clientX < centerX) {
+        return item.index;
+      }
+    }
+
+    return targetRow[targetRow.length - 1].index + 1;
+  }
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setActiveSettingsWidgetId(null);
+      }
+    };
+
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target;
+
+      if (!(target instanceof Element)) {
+        return;
+      }
+
+      if (target.closest("[data-settings-popover='true']") || target.closest("[data-settings-trigger='true']")) {
+        return;
+      }
+
+      setActiveSettingsWidgetId(null);
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("pointerdown", handlePointerDown);
+
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("pointerdown", handlePointerDown);
+    };
+  }, []);
 
   function beginInteraction(widget: Widget, mode: InteractionState["mode"], event: ReactPointerEvent) {
     if (boardWidth <= BOARD_STACK_BREAKPOINT || event.button !== 0) {
@@ -711,7 +1401,20 @@ export function PersonalMemoBoard() {
     }
 
     event.preventDefault();
-    setOpenNoteSettingsId(null);
+    setActiveSettingsWidgetId(null);
+    const activeBoardScale = boardWidth <= BOARD_STACK_BREAKPOINT ? 1 : Math.min(1, boardWidth / BOARD_BASE_WIDTH);
+    const minimumSize = mode === "resize" ? getResizeMinimumSize(widget, activeBoardScale) : getMinimumSize(widget);
+    const startWidth = mode === "resize" ? Math.max(widget.width, minimumSize.width) : widget.width;
+    const startHeight = mode === "resize" ? Math.max(widget.height, minimumSize.height) : widget.height;
+
+    if (mode === "resize" && (widget.width < minimumSize.width || widget.height < minimumSize.height)) {
+      updateWidget(widget.id, (currentWidget) => ({
+        ...currentWidget,
+        width: Math.max(currentWidget.width, minimumSize.width),
+        height: Math.max(currentWidget.height, minimumSize.height),
+      }));
+    }
+
     interactionRef.current = {
       widgetId: widget.id,
       mode,
@@ -719,8 +1422,8 @@ export function PersonalMemoBoard() {
       startPointerY: event.clientY,
       startX: widget.x,
       startY: widget.y,
-      startWidth: widget.width,
-      startHeight: widget.height,
+      startWidth,
+      startHeight,
     };
     setActiveWidgetId(widget.id);
   }
@@ -733,7 +1436,7 @@ export function PersonalMemoBoard() {
 
   function removeWidget(widgetId: string) {
     setWidgets((currentWidgets) => currentWidgets.filter((widget) => widget.id !== widgetId));
-    setOpenNoteSettingsId((currentWidgetId) => (currentWidgetId === widgetId ? null : currentWidgetId));
+    setActiveSettingsWidgetId((currentWidgetId) => (currentWidgetId === widgetId ? null : currentWidgetId));
   }
 
   function addWidget(type: Widget["type"]) {
@@ -749,9 +1452,98 @@ export function PersonalMemoBoard() {
     }
 
     setOpenPanel(null);
-    setOpenNoteSettingsId(null);
+    setActiveSettingsWidgetId(null);
     setPlacingWidgetType(type);
     setPlacementPoint(null);
+  }
+
+  function openSettingsForWidget(widgetId: string, event: ReactMouseEvent<HTMLButtonElement>) {
+    event.stopPropagation();
+
+    if (activeSettingsWidgetId === widgetId) {
+      setActiveSettingsWidgetId(null);
+      return;
+    }
+
+    const triggerRect = event.currentTarget.getBoundingClientRect();
+    const popoverWidth = Math.min(360, Math.max(280, window.innerWidth - 32));
+    const fitsRight = triggerRect.right + 10 + popoverWidth <= window.innerWidth - 16;
+    const nextLeft = fitsRight ? triggerRect.right + 10 : triggerRect.left - popoverWidth - 10;
+    const nextTop = triggerRect.top - 6;
+
+    setSettingsPopoverPlacement({
+      left: clamp(nextLeft, 16, Math.max(16, window.innerWidth - popoverWidth - 16)),
+      top: clamp(nextTop, 16, Math.max(16, window.innerHeight - 420)),
+    });
+    setActiveSettingsWidgetId(widgetId);
+    setOpenPanel(null);
+  }
+
+  function beginInventoryResize(widget: LinkGroupWidget, event: ReactPointerEvent) {
+    if (boardWidth <= BOARD_STACK_BREAKPOINT || event.button !== 0) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    const minimumSize = getInventoryMinimumSize();
+
+    interactionRef.current = {
+      widgetId: widget.id,
+      mode: "inventoryResize",
+      startPointerX: event.clientX,
+      startPointerY: event.clientY,
+      startX: widget.x,
+      startY: widget.y,
+      startWidth: Math.max(widget.inventoryWidth ?? 360, minimumSize.width),
+      startHeight: Math.max(widget.inventoryHeight ?? 280, minimumSize.height),
+    };
+    setActiveWidgetId(widget.id);
+  }
+
+  function collectLinksIntoGroup(groupId: string) {
+    const looseLinkIds = widgets.filter((widget): widget is LinkWidget => widget.type === "link").map((widget) => widget.id);
+
+    if (looseLinkIds.length === 0) {
+      return;
+    }
+
+    setCollectingLinkIds(looseLinkIds);
+
+    window.setTimeout(() => {
+      setWidgets((currentWidgets) => {
+        const looseLinks = currentWidgets.filter((widget): widget is LinkWidget => widget.type === "link");
+
+        if (looseLinks.length === 0) {
+          return currentWidgets;
+        }
+
+        return currentWidgets
+          .filter((widget) => widget.type !== "link")
+          .map((widget) => {
+            if (widget.id !== groupId || widget.type !== "linkGroup") {
+              return widget;
+            }
+
+            const existingIds = new Set(widget.links.map((link) => link.id));
+            const nextLinks = looseLinks
+              .map((link) => ({
+                id: link.id,
+                label: link.label,
+                url: link.url,
+                mark: link.mark,
+                tone: link.tone,
+              }))
+              .filter((link) => !existingIds.has(link.id));
+
+            return {
+              ...widget,
+              links: [...widget.links, ...nextLinks],
+            };
+          });
+      });
+      setCollectingLinkIds([]);
+    }, 260);
   }
 
   function updatePlacement(clientX: number, clientY: number) {
@@ -813,7 +1605,107 @@ export function PersonalMemoBoard() {
         noteTone,
       };
     });
-    setOpenNoteSettingsId(null);
+  }
+
+  function updateLink(widgetId: string, linkId: string, patch: Partial<Pick<LinkItem, "label" | "url">>) {
+    updateWidget(widgetId, (widget) => {
+      if (widget.type === "link") {
+        return {
+          ...widget,
+          ...patch,
+          title: patch.label ?? widget.title,
+        };
+      }
+
+      if (widget.type !== "linkGroup") {
+        return widget;
+      }
+
+      return {
+        ...widget,
+        links: widget.links.map((link) => (link.id === linkId ? { ...link, ...patch } : link)),
+      };
+    });
+  }
+
+  function addLink(widgetId: string) {
+    updateWidget(widgetId, (widget) => {
+      if (widget.type !== "linkGroup") {
+        return widget;
+      }
+
+      return {
+        ...widget,
+        links: [
+          ...widget.links,
+          {
+            id: createId("link"),
+            label: "New link",
+            url: "https://example.com",
+            mark: "+",
+            tone: "blog",
+          },
+        ],
+      };
+    });
+  }
+
+  function removeLink(widgetId: string, linkId: string) {
+    updateWidget(widgetId, (widget) => {
+      if (widget.type !== "linkGroup") {
+        return widget;
+      }
+
+      return {
+        ...widget,
+        links: widget.links.filter((link) => link.id !== linkId),
+      };
+    });
+  }
+
+  function applyWeatherProfile(widgetId: string, location: string) {
+    const profile = weatherProfiles.find((item) => item.location === location);
+
+    if (!profile) {
+      return;
+    }
+
+    updateWidget(widgetId, (widget) => {
+      if (widget.type !== "weather") {
+        return widget;
+      }
+
+      return {
+        ...widget,
+        ...profile,
+      };
+    });
+  }
+
+  function setClockView(widgetId: string, view: ClockWidget["view"]) {
+    updateWidget(widgetId, (widget) => {
+      if (widget.type !== "clock") {
+        return widget;
+      }
+
+      return withOptimalSize({
+        ...widget,
+        view,
+      });
+    });
+  }
+
+  function setWeatherView(widgetId: string, view: WeatherWidget["view"]) {
+    updateWidget(widgetId, (widget) => {
+      if (widget.type !== "weather") {
+        return widget;
+      }
+
+      return withOptimalSize({
+        ...widget,
+        view,
+      });
+    });
   }
 
   const isStackedLayout = boardWidth <= BOARD_STACK_BREAKPOINT;
@@ -821,12 +1713,29 @@ export function PersonalMemoBoard() {
   const boardHeight = Math.max(720, ...widgets.map((widget) => widget.y + widget.height + 48)) * boardScale;
   const displayNow = now ?? new Date(0);
   const isClockLive = now !== null;
-  const clock = formatClock(displayNow);
-  const hourAngle = isClockLive ? ((displayNow.getHours() % 12) + displayNow.getMinutes() / 60) * 30 : 0;
-  const minuteAngle = isClockLive ? displayNow.getMinutes() * 6 : 0;
-  const secondAngle = isClockLive ? displayNow.getSeconds() * 6 : 0;
+  const headerDate = new Intl.DateTimeFormat("ko-KR", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  }).format(displayNow);
   const statusLabel = compactStatusLabel(saveStatus);
   const placementSize = placingWidgetType ? getWidgetStarterSize(placingWidgetType) : null;
+  const activeSettingsWidget = widgets.find((widget) => widget.id === activeSettingsWidgetId) ?? null;
+  const settingsPopoverStyle: CSSProperties | undefined = settingsPopoverPlacement
+    ? {
+        left: settingsPopoverPlacement.left,
+        top: settingsPopoverPlacement.top,
+      }
+    : undefined;
+  const inventoryPanelStyle: CSSProperties | undefined =
+    activeInventoryWidget && !isStackedLayout
+      ? {
+          left: (activeInventoryWidget.x + LINK_ICON_WIDTH + 14) * boardScale,
+          top: activeInventoryWidget.y * boardScale,
+          width: (activeInventoryWidget.inventoryWidth ?? 360) * boardScale,
+          height: (activeInventoryWidget.inventoryHeight ?? 280) * boardScale,
+        }
+      : undefined;
 
   return (
     <main className={`${styles.page} ${themeClassName(theme)}`}>
@@ -834,8 +1743,8 @@ export function PersonalMemoBoard() {
         <div className={styles.headerCopy}>
           <p className={styles.headerEyebrow}>Personal dashboard</p>
           <div className={styles.headerTitleRow}>
-            <h1 className={styles.headerTitle}>{dashboardOwnerName} 님, 안녕하세요.</h1>
-            <p className={styles.headerSubtitle}>Morning board</p>
+            <h1 className={styles.headerTitle}>{dashboardOwnerName}의 보드</h1>
+            <p className={styles.headerSubtitle}>{headerDate}</p>
           </div>
         </div>
 
@@ -921,6 +1830,7 @@ export function PersonalMemoBoard() {
             const widgetClassName = `${styles.widget} ${activeWidgetId === widget.id ? styles.widgetActive : ""} ${
               widget.type === "note" ? styles[`noteTone${widget.noteTone[0].toUpperCase()}${widget.noteTone.slice(1)}`] : ""
             }`;
+            const renderedMinimumSize = getRenderedMinimumSize(widget, boardScale);
             const widgetStyle = isStackedLayout
               ? undefined
               : {
@@ -928,54 +1838,64 @@ export function PersonalMemoBoard() {
                   top: widget.y * boardScale,
                   width: widget.width * boardScale,
                   height: widget.height * boardScale,
+                  minWidth: renderedMinimumSize.width,
+                  minHeight: renderedMinimumSize.height,
                 };
 
-            if (widget.type === "links") {
+            if (widget.type === "link") {
+              const faviconUrl = getFaviconUrl(widget.url);
+
               return (
-                <article className={widgetClassName} key={widget.id} style={widgetStyle}>
-                  <header
-                    className={`${styles.widgetHeader} ${styles.widgetHeaderCompact} ${isStackedLayout ? styles.widgetHeaderStatic : ""}`}
-                    onPointerDown={(event) => beginInteraction(widget, "move", event)}
+                <article
+                  className={`${widgetClassName} ${styles.linkWidget} ${collectingLinkIds.includes(widget.id) ? styles.linkWidgetCollecting : ""}`}
+                  key={widget.id}
+                  onDoubleClick={() => window.open(widget.url, "_blank", "noopener,noreferrer")}
+                  onPointerDown={(event) => beginInteraction(widget, "move", event)}
+                  style={widgetStyle}
+                  title={`${widget.label} · ${getHostLabel(widget.url)}`}
+                >
+                  <a
+                    aria-label={`Open ${widget.label}`}
+                    className={styles.singleLinkBody}
+                    href={widget.url}
+                    rel="noreferrer"
+                    target="_blank"
+                    title={`${widget.label} · ${getHostLabel(widget.url)}`}
                   >
-                    <input
-                      aria-label="Widget title"
-                      className={styles.widgetTitleInput}
-                      onChange={(event) =>
-                        updateWidget(widget.id, (currentWidget) => ({
-                          ...currentWidget,
-                          title: event.target.value,
-                        }))
-                      }
-                      value={widget.title}
-                    />
-                    <button
-                      aria-label="Remove widget"
-                      className={styles.iconButton}
-                      onClick={() => removeWidget(widget.id)}
-                      onPointerDown={(event) => event.stopPropagation()}
-                      type="button"
-                    >
-                      <Icon className={styles.iconSvg} name="trash" />
-                    </button>
-                  </header>
-                  <div className={styles.linksGrid}>
-                    {widget.links.map((link) => (
-                      <a
-                        aria-label={`Open ${link.label}`}
-                        className={styles.linkTile}
-                        href={link.url}
-                        key={link.id}
-                        rel="noreferrer"
-                        target="_blank"
-                        title={link.label}
-                      >
-                        <span className={`${styles.linkMark} ${styles[`linkTone${link.tone[0].toUpperCase()}${link.tone.slice(1)}`]}`}>
-                          {link.mark}
-                        </span>
-                        <span className={styles.linkLabel}>{link.label}</span>
-                      </a>
-                    ))}
-                  </div>
+                    <span className={`${styles.linkMark} ${styles.linkMarkLarge} ${styles[`linkTone${widget.tone[0].toUpperCase()}${widget.tone.slice(1)}`]}`}>
+                      <span className={styles.linkFallbackMark}>{widget.mark}</span>
+                      {faviconUrl ? (
+                        <img
+                          alt=""
+                          className={styles.linkFavicon}
+                          onError={(event) => {
+                            event.currentTarget.style.display = "none";
+                          }}
+                          src={faviconUrl}
+                        />
+                      ) : null}
+                    </span>
+                    <span className={styles.singleLinkLabel}>{widget.label}</span>
+                    <span className={styles.singleLinkHost}>{getHostLabel(widget.url)}</span>
+                  </a>
+                </article>
+              );
+            }
+
+            if (widget.type === "linkGroup") {
+              return (
+                <article className={`${widgetClassName} ${styles.linkGroupWidget}`} key={widget.id} style={widgetStyle}>
+                  <button
+                    className={styles.linkGroupBody}
+                    data-settings-trigger="true"
+                    onClick={() => setOpenInventoryWidgetId((currentWidgetId) => (currentWidgetId === widget.id ? null : widget.id))}
+                    type="button"
+                  >
+                    <span className={styles.clipMark} aria-hidden="true">
+                      <Icon className={styles.clipIcon} name="clip" />
+                      <span className={styles.linkCountBadge}>{widget.links.length}</span>
+                    </span>
+                  </button>
                 </article>
               );
             }
@@ -999,34 +1919,27 @@ export function PersonalMemoBoard() {
                 />
                 <div className={styles.widgetActions} onPointerDown={(event) => event.stopPropagation()}>
                   {widget.type === "note" ? (
-                    <div className={styles.noteSettingsMenu}>
-                      <button
-                        aria-label="Open note settings"
-                        className={styles.iconButton}
-                        onClick={() => {
-                          setOpenNoteSettingsId((currentWidgetId) => (currentWidgetId === widget.id ? null : widget.id));
-                        }}
-                        type="button"
-                      >
-                        <Icon className={styles.iconSvg} name="palette" />
-                      </button>
+                    <button
+                      aria-label="Open note settings"
+                      className={activeSettingsWidgetId === widget.id ? styles.iconButtonActive : styles.iconButton}
+                      data-settings-trigger="true"
+                      onClick={(event) => openSettingsForWidget(widget.id, event)}
+                      type="button"
+                    >
+                      <Icon className={styles.iconSvg} name="palette" />
+                    </button>
+                  ) : null}
 
-                      {openNoteSettingsId === widget.id ? (
-                        <div className={styles.noteTonePopover}>
-                          {(["paper", "cream", "sage"] as const).map((tone) => (
-                            <button
-                              className={widget.noteTone === tone ? styles.noteToneActive : styles.noteToneButton}
-                              key={tone}
-                              onClick={() => setNoteTone(widget.id, tone)}
-                              aria-label={`${tone} tone`}
-                              type="button"
-                            >
-                              <span className={`${styles.toneDot} ${styles[`toneDot${tone[0].toUpperCase()}${tone.slice(1)}`]}`} />
-                            </button>
-                          ))}
-                        </div>
-                      ) : null}
-                    </div>
+                  {widget.type === "clock" || widget.type === "weather" ? (
+                    <button
+                      aria-label="Configure widget"
+                      className={activeSettingsWidgetId === widget.id ? styles.iconButtonActive : styles.iconButton}
+                      data-settings-trigger="true"
+                      onClick={(event) => openSettingsForWidget(widget.id, event)}
+                      type="button"
+                    >
+                      <Icon className={styles.iconSvg} name="settings" />
+                    </button>
                   ) : null}
 
                   <button
@@ -1095,50 +2008,67 @@ export function PersonalMemoBoard() {
                 ) : null}
 
                 {widget.type === "clock" ? (
-                  <div className={styles.clockCard}>
-                    <div className={styles.analogClock} aria-hidden="true">
-                      {Array.from({ length: 12 }, (_, index) => (
-                        <span
-                          className={styles.clockTick}
-                          key={index}
-                          style={{ transform: `rotate(${index * 30}deg) translateY(-4.3rem)` }}
-                        />
-                      ))}
-                      {isClockLive ? (
-                        <>
-                          <span className={styles.clockHandHour} style={{ transform: `rotate(${hourAngle}deg)` }} />
-                          <span className={styles.clockHandMinute} style={{ transform: `rotate(${minuteAngle}deg)` }} />
-                          <span className={styles.clockHandSecond} style={{ transform: `rotate(${secondAngle}deg)` }} />
-                          <span className={styles.clockPin} />
-                        </>
-                      ) : null}
-                    </div>
-                    <div className={styles.digitalClock}>
-                      <strong className={styles.clockTime}>{clock.time}</strong>
-                      <p className={styles.clockCaption}>{widget.caption}</p>
-                    </div>
-                    <p className={styles.clockDate}>{clock.date}</p>
-                  </div>
+                  (() => {
+                    const clockView = widget.view ?? "analog";
+                    const widgetClock = formatClock(displayNow, widget.timezone);
+                    const hourAngle = isClockLive ? ((widgetClock.hour % 12) + widgetClock.minute / 60) * 30 : 0;
+                    const minuteAngle = isClockLive ? widgetClock.minute * 6 : 0;
+                    const secondAngle = isClockLive ? widgetClock.second * 6 : 0;
+
+                    return (
+                      <div className={`${styles.clockCard} ${styles[`clockCard${clockView[0].toUpperCase()}${clockView.slice(1)}`]}`}>
+                        {clockView !== "digital" ? (
+                          <div className={styles.analogClock} aria-hidden="true">
+                            {Array.from({ length: 12 }, (_, index) => (
+                              <span
+                                className={styles.clockTick}
+                                key={index}
+                                style={{ transform: `rotate(${index * 30}deg) translateY(${clockView === "compact" ? "-2.7rem" : "-4.3rem"})` }}
+                              />
+                            ))}
+                            {isClockLive ? (
+                              <>
+                                <span className={styles.clockHandHour} style={{ transform: `rotate(${hourAngle}deg)` }} />
+                                <span className={styles.clockHandMinute} style={{ transform: `rotate(${minuteAngle}deg)` }} />
+                                <span className={styles.clockHandSecond} style={{ transform: `rotate(${secondAngle}deg)` }} />
+                                <span className={styles.clockPin} />
+                              </>
+                            ) : null}
+                          </div>
+                        ) : null}
+                        <div className={styles.digitalClock}>
+                          <p className={styles.clockLocation}>{getClockZoneLabel(widget)}</p>
+                          <strong className={styles.clockTime}>{widgetClock.time}</strong>
+                          {clockView !== "compact" ? <p className={styles.clockCaption}>{widget.caption}</p> : null}
+                        </div>
+                        <p className={styles.clockDate}>{widgetClock.date}</p>
+                      </div>
+                    );
+                  })()
                 ) : null}
 
                 {widget.type === "weather" ? (
-                  <div className={styles.weatherCard}>
+                  <div className={`${styles.weatherCard} ${styles[`weatherCard${(widget.view ?? "summary")[0].toUpperCase()}${(widget.view ?? "summary").slice(1)}`]}`}>
                     <div className={styles.weatherHeader}>
-                      <div className={styles.weatherIcon} aria-hidden="true">
-                        <span className={styles.weatherSun} />
-                        <span className={styles.weatherCloud} />
-                      </div>
+                      {(widget.view ?? "summary") !== "compact" ? (
+                        <div className={styles.weatherIcon} aria-hidden="true">
+                          <span className={styles.weatherSun} />
+                          <span className={styles.weatherCloud} />
+                        </div>
+                      ) : null}
                       <div>
                         <p className={styles.weatherLocation}>{widget.location}</p>
                         <p className={styles.weatherCondition}>{widget.condition}</p>
                       </div>
                       <strong className={styles.weatherTemp}>{widget.temperature}</strong>
                     </div>
-                    <div className={styles.weatherRange}>
-                      <span>H {widget.high}</span>
-                      <span>L {widget.low}</span>
-                    </div>
-                    <p className={styles.weatherNote}>{widget.note}</p>
+                    {(widget.view ?? "summary") !== "compact" ? (
+                      <div className={styles.weatherRange}>
+                        <span>H {widget.high}</span>
+                        <span>L {widget.low}</span>
+                      </div>
+                    ) : null}
+                    {(widget.view ?? "summary") === "detail" ? <p className={styles.weatherNote}>{widget.note}</p> : null}
                   </div>
                 ) : null}
               </div>
@@ -1152,11 +2082,348 @@ export function PersonalMemoBoard() {
                 }}
                 type="button"
               />
-            </article>
+              </article>
             );
           })}
+
+          {activeInventoryWidget ? (
+            <section className={styles.linkInventoryPanel} style={inventoryPanelStyle}>
+              <header className={styles.linkInventoryHeader}>
+                <div>
+                  <p className={styles.settingsEyebrow}>Link inventory</p>
+                  <h2>{activeInventoryWidget.title}</h2>
+                </div>
+                <div className={styles.inventoryActions}>
+                  <button
+                    aria-label="Collect all links into inventory"
+                    className={styles.miniIconButton}
+                    onClick={() => collectLinksIntoGroup(activeInventoryWidget.id)}
+                    type="button"
+                  >
+                    <Icon className={styles.iconSvg} name="collapse" />
+                  </button>
+                  <button
+                    aria-label="Edit inventory links"
+                    className={activeSettingsWidgetId === activeInventoryWidget.id ? styles.iconButtonActive : styles.miniIconButton}
+                    data-settings-trigger="true"
+                    onClick={(event) => openSettingsForWidget(activeInventoryWidget.id, event)}
+                    type="button"
+                  >
+                    <Icon className={styles.iconSvg} name="edit" />
+                  </button>
+                  <button
+                    aria-label="Close link inventory"
+                    className={styles.miniIconButton}
+                    onClick={() => setOpenInventoryWidgetId(null)}
+                    type="button"
+                  >
+                    <Icon className={styles.iconSvg} name="check" />
+                  </button>
+                </div>
+              </header>
+
+              <div className={styles.inventoryGrid} data-inventory-grid={activeInventoryWidget.id}>
+                {activeInventoryWidget.links.map((link) => {
+                  const faviconUrl = getFaviconUrl(link.url);
+
+                  return (
+                    <button
+                      aria-label={`Drag ${link.label} out of inventory`}
+                      className={styles.inventoryLinkButton}
+                      data-inventory-link="true"
+                      key={link.id}
+                      onPointerDown={(event) => {
+                        event.preventDefault();
+                        setInventoryDrag({
+                          groupId: activeInventoryWidget.id,
+                          link,
+                          pointerX: event.clientX,
+                          pointerY: event.clientY,
+                        });
+                      }}
+                      title={link.label}
+                      type="button"
+                    >
+                      <span className={`${styles.linkMark} ${styles.linkMarkLarge} ${styles[`linkTone${link.tone[0].toUpperCase()}${link.tone.slice(1)}`]}`}>
+                        <span className={styles.linkFallbackMark}>{link.mark}</span>
+                        {faviconUrl ? (
+                          <img
+                            alt=""
+                            className={styles.linkFavicon}
+                            onError={(event) => {
+                              event.currentTarget.style.display = "none";
+                            }}
+                            src={faviconUrl}
+                          />
+                        ) : null}
+                      </span>
+                      <span>{link.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                aria-label="Resize link inventory"
+                className={`${styles.resizeHandle} ${isStackedLayout ? styles.resizeHandleHidden : ""}`}
+                onPointerDown={(event) => beginInventoryResize(activeInventoryWidget, event)}
+                type="button"
+              />
+            </section>
+          ) : null}
+
+          {inventoryDrag ? (
+            <div
+              className={styles.inventoryDragGhost}
+              style={{
+                left: inventoryDrag.pointerX,
+                top: inventoryDrag.pointerY,
+              }}
+            >
+              <span>{inventoryDrag.link.mark}</span>
+            </div>
+          ) : null}
         </div>
       </section>
+
+      {activeSettingsWidget ? (
+        <section
+          className={styles.settingsPopover}
+          data-settings-popover="true"
+          onPointerDown={(event) => event.stopPropagation()}
+          style={settingsPopoverStyle}
+        >
+          <header className={styles.settingsPopoverHeader}>
+            <div>
+              <p className={styles.settingsEyebrow}>Widget settings</p>
+              <h2>{activeSettingsWidget.title}</h2>
+            </div>
+            <button
+              aria-label="Close settings"
+              className={styles.miniIconButton}
+              onClick={() => setActiveSettingsWidgetId(null)}
+              type="button"
+            >
+              <Icon className={styles.iconSvg} name="check" />
+            </button>
+          </header>
+
+          {activeSettingsWidget.type === "note" ? (
+            <div className={styles.settingsSection}>
+              <p className={styles.settingsLabel}>Tone</p>
+              <div className={styles.noteTonePopoverInline}>
+                {(["paper", "cream", "sage"] as const).map((tone) => (
+                  <button
+                    aria-label={`${tone} tone`}
+                    className={activeSettingsWidget.noteTone === tone ? styles.noteToneActive : styles.noteToneButton}
+                    key={tone}
+                    onClick={() => setNoteTone(activeSettingsWidget.id, tone)}
+                    type="button"
+                  >
+                    <span className={`${styles.toneDot} ${styles[`toneDot${tone[0].toUpperCase()}${tone.slice(1)}`]}`} />
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {activeSettingsWidget.type === "link" ? (
+            <div className={styles.settingsSection}>
+              <label className={styles.settingsField}>
+                <span>Label</span>
+                <input
+                  className={styles.linkInput}
+                  onChange={(event) => updateLink(activeSettingsWidget.id, activeSettingsWidget.id, { label: event.target.value })}
+                  value={activeSettingsWidget.label}
+                />
+              </label>
+              <label className={styles.settingsField}>
+                <span>URL</span>
+                <input
+                  className={styles.linkInput}
+                  onChange={(event) => updateLink(activeSettingsWidget.id, activeSettingsWidget.id, { url: event.target.value })}
+                  value={activeSettingsWidget.url}
+                />
+              </label>
+              <a className={styles.settingsOpenLink} href={activeSettingsWidget.url} rel="noreferrer" target="_blank">
+                <Icon className={styles.iconSvg} name="open" />
+                Open link
+              </a>
+            </div>
+          ) : null}
+
+          {activeSettingsWidget.type === "linkGroup" ? (
+            <div className={styles.settingsSection}>
+              <div className={styles.linkEditorRows}>
+                {activeSettingsWidget.links.map((link) => (
+                  <div className={styles.linkEditorRow} key={link.id}>
+                    <input
+                      aria-label={`${link.label} label`}
+                      className={styles.linkInput}
+                      onChange={(event) => updateLink(activeSettingsWidget.id, link.id, { label: event.target.value })}
+                      value={link.label}
+                    />
+                    <input
+                      aria-label={`${link.label} URL`}
+                      className={styles.linkInput}
+                      onChange={(event) => updateLink(activeSettingsWidget.id, link.id, { url: event.target.value })}
+                      value={link.url}
+                    />
+                    <button
+                      aria-label={`Remove ${link.label}`}
+                      className={styles.miniIconButton}
+                      onClick={() => removeLink(activeSettingsWidget.id, link.id)}
+                      type="button"
+                    >
+                      <Icon className={styles.iconSvg} name="trash" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <button className={styles.inlineButton} onClick={() => addLink(activeSettingsWidget.id)} type="button">
+                <Icon className={styles.iconSvg} name="add" />
+                Add link
+              </button>
+            </div>
+          ) : null}
+
+          {activeSettingsWidget.type === "clock" ? (
+            <div className={styles.settingsSection}>
+              <label className={styles.settingsField}>
+                <span>Zone</span>
+                <select
+                  className={styles.selectInput}
+                  onChange={(event) =>
+                    updateWidget(activeSettingsWidget.id, (currentWidget) => {
+                      if (currentWidget.type !== "clock") {
+                        return currentWidget;
+                      }
+
+                      const selected = clockZones.find((zone) => zone.value === event.target.value);
+
+                      return withMinimumSize({
+                        ...currentWidget,
+                        timezone: event.target.value,
+                        timezoneLabel: selected?.label ?? currentWidget.timezoneLabel,
+                      });
+                    })
+                  }
+                  value={activeSettingsWidget.timezone ?? "local"}
+                >
+                  {clockZones.map((zone) => (
+                    <option key={zone.value} value={zone.value}>
+                      {zone.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className={styles.viewButtonGroup}>
+                {(["analog", "digital", "compact"] as const).map((view) => (
+                  <button
+                    className={(activeSettingsWidget.view ?? "analog") === view ? styles.viewButtonActive : styles.viewButton}
+                    key={view}
+                    onClick={() => setClockView(activeSettingsWidget.id, view)}
+                    type="button"
+                  >
+                    {view}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {activeSettingsWidget.type === "weather" ? (
+            <div className={styles.settingsSection}>
+              <label className={styles.settingsField}>
+                <span>City</span>
+                <select
+                  className={styles.selectInput}
+                  onChange={(event) => applyWeatherProfile(activeSettingsWidget.id, event.target.value)}
+                  value={weatherProfiles.some((profile) => profile.location === activeSettingsWidget.location) ? activeSettingsWidget.location : ""}
+                >
+                  <option value="">Custom</option>
+                  {weatherProfiles.map((profile) => (
+                    <option key={profile.location} value={profile.location}>
+                      {profile.location}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className={styles.settingsField}>
+                <span>Location</span>
+                <input
+                  className={styles.linkInput}
+                  onChange={(event) =>
+                    updateWidget(activeSettingsWidget.id, (currentWidget) => {
+                      if (currentWidget.type !== "weather") {
+                        return currentWidget;
+                      }
+
+                      return {
+                        ...currentWidget,
+                        location: event.target.value,
+                      };
+                    })
+                  }
+                  value={activeSettingsWidget.location}
+                />
+              </label>
+              <div className={styles.weatherFieldGrid}>
+                <label className={styles.settingsField}>
+                  <span>Condition</span>
+                  <input
+                    className={styles.linkInput}
+                    onChange={(event) =>
+                      updateWidget(activeSettingsWidget.id, (currentWidget) => {
+                        if (currentWidget.type !== "weather") {
+                          return currentWidget;
+                        }
+
+                        return {
+                          ...currentWidget,
+                          condition: event.target.value,
+                        };
+                      })
+                    }
+                    value={activeSettingsWidget.condition}
+                  />
+                </label>
+                <label className={styles.settingsField}>
+                  <span>Temp</span>
+                  <input
+                    className={styles.linkInput}
+                    onChange={(event) =>
+                      updateWidget(activeSettingsWidget.id, (currentWidget) => {
+                        if (currentWidget.type !== "weather") {
+                          return currentWidget;
+                        }
+
+                        return {
+                          ...currentWidget,
+                          temperature: event.target.value,
+                        };
+                      })
+                    }
+                    value={activeSettingsWidget.temperature}
+                  />
+                </label>
+              </div>
+              <div className={styles.viewButtonGroup}>
+                {(["summary", "detail", "compact"] as const).map((view) => (
+                  <button
+                    className={(activeSettingsWidget.view ?? "summary") === view ? styles.viewButtonActive : styles.viewButton}
+                    key={view}
+                    onClick={() => setWeatherView(activeSettingsWidget.id, view)}
+                    type="button"
+                  >
+                    {view}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
 
       <div className={styles.floatingAddDock}>
         {openPanel === "widgets" ? (

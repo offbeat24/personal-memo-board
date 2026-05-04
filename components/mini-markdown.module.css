@@ -7,8 +7,8 @@
 .headingTwo,
 .headingThree {
   margin: 0;
-  font-family: "Iowan Old Style", "Palatino Linotype", serif;
-  letter-spacing: -0.03em;
+  font-family: var(--font-body);
+  letter-spacing: 0;
 }
 
 .headingTwo {
@@ -39,7 +39,7 @@
 
 .codeBlock,
 .inlineCode {
-  font-family: "SFMono-Regular", "SF Mono", Consolas, monospace;
+  font-family: var(--font-body);
   background: rgba(107, 79, 42, 0.08);
 }
 

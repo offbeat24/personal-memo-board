@@ -67,6 +67,7 @@ REQUIRED_TASK_PACK_READS = [
     "docs/design/art-direction.kr.md",
     "docs/design/ui-principles.kr.md",
     "docs/design/browser-review.kr.md",
+    "docs/prompting/prompt-context.kr.md",
 ]
 
 
