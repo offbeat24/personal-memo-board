@@ -3,7 +3,9 @@
   "provider": "openai",
   "lead_model": "gpt-5.4",
   "worker_models": [
-    "gpt-5.4-mini"
+    "gpt-5.4-mini",
+    "gpt-5.3-codex",
+    "gpt-5.2"
   ],
   "changed_scope": [
     "AGENTS.md",
@@ -22,7 +24,8 @@
   "evidence_paths": [],
   "failures": [],
   "handoff_notes": [
-    "The next human or agent should create a task branch named task/BOOTSTRAP-001-...",
+    "The next human or agent should keep `main` as the integration branch and create a work branch such as feature/BOOTSTRAP-001-....",
+    "Set git hooks with `git config core.hooksPath .githooks` and optionally `git config commit.template .gitmessage.txt` before editing product code.",
     "Run python3 scripts/harness.py pre-task before editing product code."
   ],
   "next_actions": [

@@ -43,10 +43,10 @@
 - body: Inter or Pretendard regular by language
 - density: comfortable with strong readability over novelty
 - usage_rule: decorative type should only accent the experience and never reduce scan speed
-
 - korean: Pretendard
 - english: Inter
-- exception_rule: 테마상 다른 글꼴이 필요할 때만 예외를 허용하고 이유를 기록한다.
+- exception_rule: Use another font only when the theme clearly needs it, and document the reason in art direction.
+
 ## 타이포그래피 정책
 
 - 기본 구현 폰트는 국문 Pretendard, 영문 Inter로 고정한다.
@@ -65,6 +65,3 @@
 - direction: subtle paper, pin, cork, tape, and desk-material cues rather than heavy illustration
 - illustration: minimal decorative accents only
 - texture_rule: textures should enrich the surface but never lower text contrast
-- generated_texture_rule: 보드 배경은 CSS 패턴보다 실제 재질에 가까운 생성 이미지 텍스처를 우선 사용하되, 위젯 가독성을 해치지 않도록 대비를 낮춘 오버레이와 함께 적용한다.
-- theme_textures: refined cork board, clean desk surface, minimal focus surface, modular canvas surface
-- full_surface_rule: 생성 이미지 텍스처는 보드 내부에만 갇히지 않고 페이지 전체 표면으로 확장해, 단색 페이지 배경과 분리된 액자형 보드처럼 보이지 않게 한다.
