@@ -136,7 +136,7 @@
 
 ## 작업 컨텍스트
 
-- 현재 브랜치: `main`
+- 현재 브랜치: `feature/theme-refresh`
 - 현재 task id: `BOOTSTRAP-001`
 - active exec plan 요약:
 - [목표] `Personal Memo Board`의 첫 구현 루프를 시작하기 전에 현재 스펙, 기본 스택, 문서 구조, 검증 구조를 정렬한다.

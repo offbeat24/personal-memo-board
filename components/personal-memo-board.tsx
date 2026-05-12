@@ -12,7 +12,7 @@ import {
 import { MiniMarkdown } from "./mini-markdown";
 import styles from "./personal-memo-board.module.css";
 
-type ThemeMode = "cork" | "desk" | "focus" | "canvas";
+type ThemeMode = "cork" | "desk" | "focus" | "canvas" | "sunrise" | "harbor";
 
 type ActiveWidgetType = "note" | "link" | "linkGroup" | "markdown" | "clock" | "weather";
 type StoredWidgetType = ActiveWidgetType | "links";
@@ -142,21 +142,66 @@ type IconName =
   | "collapse"
   | "clip";
 
-const STORAGE_KEY = "personal-memo-board/v10";
+const STORAGE_KEY = "personal-memo-board/v11";
 const BOARD_BASE_WIDTH = 1360;
-const BOARD_STACK_BREAKPOINT = 980;
+const BOARD_STACK_BREAKPOINT = 760;
 const BOARD_TOP_SAFE_ZONE = 92;
 const LINK_ICON_WIDTH = 82;
 const LINK_ICON_HEIGHT = 86;
 
-const themeLabels: Record<ThemeMode, string> = {
-  cork: "Refined cork",
-  desk: "Clean desk",
-  focus: "Minimal focus",
-  canvas: "Modular canvas",
-};
+const themeOptions: Array<{
+  mode: ThemeMode;
+  label: string;
+  eyebrow: string;
+  description: string;
+  swatches: [string, string, string];
+}> = [
+  {
+    mode: "cork",
+    label: "Refined cork",
+    eyebrow: "Warm default",
+    description: "핀과 종이의 감각을 유지하면서 여백을 정리한 홈 베이스",
+    swatches: ["#855424", "#f6dfa7", "#fff8ed"],
+  },
+  {
+    mode: "desk",
+    label: "Clean desk",
+    eyebrow: "Editorial surface",
+    description: "밝은 데스크 재질과 서늘한 보조색으로 작업면을 또렷하게 유지",
+    swatches: ["#4d6873", "#f7f2e9", "#ffffff"],
+  },
+  {
+    mode: "focus",
+    label: "Minimal focus",
+    eyebrow: "Quiet planning",
+    description: "산뜻한 녹색 계열과 낮은 대비로 메모와 일정 읽기에 집중",
+    swatches: ["#4d7664", "#dfe9dc", "#fbfff9"],
+  },
+  {
+    mode: "canvas",
+    label: "Modular canvas",
+    eyebrow: "Soft gallery",
+    description: "카드를 조금 더 정제된 캔버스 위에 올리는 스튜디오 보드",
+    swatches: ["#73526d", "#ece7ef", "#fffefa"],
+  },
+  {
+    mode: "sunrise",
+    label: "Sunrise paper",
+    eyebrow: "Day-start mood",
+    description: "살구빛과 장밋빛 종이 층으로 아침용 스타트 보드를 강조",
+    swatches: ["#cb6f58", "#ffe1cf", "#fff8f1"],
+  },
+  {
+    mode: "harbor",
+    label: "Harbor glass",
+    eyebrow: "Calm utility",
+    description: "해안빛 회청색과 유리 레이어로 링크와 정보 위젯의 구조를 강화",
+    swatches: ["#3d6672", "#d8e7e8", "#f7fbfb"],
+  },
+];
 
-const themeModes = Object.keys(themeLabels) as ThemeMode[];
+const themeLabels = Object.fromEntries(themeOptions.map((option) => [option.mode, option.label])) as Record<ThemeMode, string>;
+const themeModes = themeOptions.map((option) => option.mode);
 
 const addableWidgetTypes: Array<{ type: Widget["type"]; label: string; tooltip: string }> = [
   { type: "note", label: "Add note", tooltip: "짧은 메모를 붙이는 위젯" },
@@ -946,6 +991,14 @@ function makeWidget(type: Widget["type"], index: number): Widget {
 }
 
 function themeClassName(theme: ThemeMode) {
+  if (theme === "sunrise") {
+    return styles.sunrise;
+  }
+
+  if (theme === "harbor") {
+    return styles.harbor;
+  }
+
   if (theme === "desk") {
     return styles.desk;
   }
@@ -1736,6 +1789,365 @@ export function PersonalMemoBoard() {
           height: (activeInventoryWidget.inventoryHeight ?? 280) * boardScale,
         }
       : undefined;
+  const renderWidget = (widget: Widget, extraClassName?: string) => {
+    const widgetClassName = [
+      styles.widget,
+      activeWidgetId === widget.id ? styles.widgetActive : "",
+      widget.type === "note" ? styles[`noteTone${widget.noteTone[0].toUpperCase()}${widget.noteTone.slice(1)}`] : "",
+      widget.type === "note" ? styles.widgetNote : "",
+      widget.type === "markdown" ? styles.widgetMarkdown : "",
+      widget.type === "clock" ? styles.widgetClockShell : "",
+      widget.type === "weather" ? styles.widgetWeatherShell : "",
+      widget.type === "linkGroup" ? styles.widgetLinkGroupShell : "",
+      widget.type === "link" ? styles.widgetLinkShell : "",
+      extraClassName ?? "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    const renderedMinimumSize = getRenderedMinimumSize(widget, boardScale);
+    const widgetStyle = isStackedLayout
+      ? undefined
+      : {
+          left: widget.x * boardScale,
+          top: widget.y * boardScale,
+          width: widget.width * boardScale,
+          height: widget.height * boardScale,
+          minWidth: renderedMinimumSize.width,
+          minHeight: renderedMinimumSize.height,
+        };
+
+    if (widget.type === "link") {
+      const faviconUrl = getFaviconUrl(widget.url);
+
+      return (
+        <article
+          className={`${widgetClassName} ${styles.linkWidget} ${collectingLinkIds.includes(widget.id) ? styles.linkWidgetCollecting : ""}`}
+          key={widget.id}
+          onDoubleClick={() => window.open(widget.url, "_blank", "noopener,noreferrer")}
+          onPointerDown={(event) => beginInteraction(widget, "move", event)}
+          style={widgetStyle}
+          title={`${widget.label} · ${getHostLabel(widget.url)}`}
+        >
+          <a
+            aria-label={`Open ${widget.label}`}
+            className={styles.singleLinkBody}
+            href={widget.url}
+            rel="noreferrer"
+            target="_blank"
+            title={`${widget.label} · ${getHostLabel(widget.url)}`}
+          >
+            <span className={`${styles.linkMark} ${styles.linkMarkLarge} ${styles[`linkTone${widget.tone[0].toUpperCase()}${widget.tone.slice(1)}`]}`}>
+              <span className={styles.linkFallbackMark}>{widget.mark}</span>
+              {faviconUrl ? (
+                <img
+                  alt=""
+                  className={styles.linkFavicon}
+                  onError={(event) => {
+                    event.currentTarget.style.display = "none";
+                  }}
+                  src={faviconUrl}
+                />
+              ) : null}
+            </span>
+            <span className={styles.singleLinkLabel}>{widget.label}</span>
+            <span className={styles.singleLinkHost}>{getHostLabel(widget.url)}</span>
+          </a>
+        </article>
+      );
+    }
+
+    if (widget.type === "linkGroup") {
+      if (isStackedLayout) {
+        return (
+          <article className={`${styles.widget} ${styles.widgetLinkGroupExpanded} ${extraClassName ?? ""}`} key={widget.id}>
+            <header className={`${styles.widgetHeader} ${styles.widgetHeaderStatic}`}>
+              <input
+                aria-label="Widget title"
+                className={styles.widgetTitleInput}
+                onChange={(event) =>
+                  updateWidget(widget.id, (currentWidget) => ({
+                    ...currentWidget,
+                    title: event.target.value,
+                  }))
+                }
+                value={widget.title}
+              />
+              <div className={styles.widgetActions} onPointerDown={(event) => event.stopPropagation()}>
+                <button
+                  aria-label="Edit inventory links"
+                  className={activeSettingsWidgetId === widget.id ? styles.iconButtonActive : styles.iconButton}
+                  data-settings-trigger="true"
+                  onClick={(event) => openSettingsForWidget(widget.id, event)}
+                  type="button"
+                >
+                  <Icon className={styles.iconSvg} name="edit" />
+                </button>
+                <button
+                  aria-label="Remove widget"
+                  className={styles.iconButton}
+                  onClick={() => removeWidget(widget.id)}
+                  type="button"
+                >
+                  <Icon className={styles.iconSvg} name="trash" />
+                </button>
+              </div>
+            </header>
+            <div className={styles.mobileInventoryBody}>
+              <div className={styles.mobileInventoryGrid}>
+                {widget.links.map((link) => {
+                  const faviconUrl = getFaviconUrl(link.url);
+                  return (
+                    <a
+                      className={styles.mobileInventoryLink}
+                      href={link.url}
+                      key={link.id}
+                      rel="noreferrer"
+                      target="_blank"
+                      title={link.label}
+                    >
+                      <span className={`${styles.linkMark} ${styles.linkMarkLarge} ${styles[`linkTone${link.tone[0].toUpperCase()}${link.tone.slice(1)}`]}`}>
+                        <span className={styles.linkFallbackMark}>{link.mark}</span>
+                        {faviconUrl ? (
+                          <img
+                            alt=""
+                            className={styles.linkFavicon}
+                            onError={(event) => {
+                              event.currentTarget.style.display = "none";
+                            }}
+                            src={faviconUrl}
+                          />
+                        ) : null}
+                      </span>
+                      <span>{link.label}</span>
+                    </a>
+                  );
+                })}
+              </div>
+            </div>
+          </article>
+        );
+      }
+
+      return (
+        <article className={`${widgetClassName} ${styles.linkGroupWidget}`} key={widget.id} style={widgetStyle}>
+          <button
+            className={styles.linkGroupBody}
+            data-settings-trigger="true"
+            onClick={() => setOpenInventoryWidgetId((currentWidgetId) => (currentWidgetId === widget.id ? null : widget.id))}
+            type="button"
+          >
+            <span className={styles.clipMark} aria-hidden="true">
+              <Icon className={styles.clipIcon} name="clip" />
+              <span className={styles.linkCountBadge}>{widget.links.length}</span>
+            </span>
+          </button>
+        </article>
+      );
+    }
+
+    return (
+      <article className={widgetClassName} key={widget.id} style={widgetStyle}>
+        <header
+          className={`${styles.widgetHeader} ${isStackedLayout ? styles.widgetHeaderStatic : ""}`}
+          onPointerDown={(event) => beginInteraction(widget, "move", event)}
+        >
+          <input
+            aria-label="Widget title"
+            className={styles.widgetTitleInput}
+            onChange={(event) =>
+              updateWidget(widget.id, (currentWidget) => ({
+                ...currentWidget,
+                title: event.target.value,
+              }))
+            }
+            value={widget.title}
+          />
+          <div className={styles.widgetActions} onPointerDown={(event) => event.stopPropagation()}>
+            {widget.type === "note" ? (
+              <button
+                aria-label="Open note settings"
+                className={activeSettingsWidgetId === widget.id ? styles.iconButtonActive : styles.iconButton}
+                data-settings-trigger="true"
+                onClick={(event) => openSettingsForWidget(widget.id, event)}
+                type="button"
+              >
+                <Icon className={styles.iconSvg} name="palette" />
+              </button>
+            ) : null}
+
+            {widget.type === "clock" || widget.type === "weather" ? (
+              <button
+                aria-label="Configure widget"
+                className={activeSettingsWidgetId === widget.id ? styles.iconButtonActive : styles.iconButton}
+                data-settings-trigger="true"
+                onClick={(event) => openSettingsForWidget(widget.id, event)}
+                type="button"
+              >
+                <Icon className={styles.iconSvg} name="settings" />
+              </button>
+            ) : null}
+
+            <button
+              aria-label="Remove widget"
+              className={styles.iconButton}
+              onClick={() => removeWidget(widget.id)}
+              type="button"
+            >
+              <Icon className={styles.iconSvg} name="trash" />
+            </button>
+          </div>
+        </header>
+
+        <div className={styles.widgetBody}>
+          {widget.type === "note" ? (
+            <div className={styles.noteBody}>
+              <textarea
+                className={styles.noteTextarea}
+                onChange={(event) =>
+                  updateWidget(widget.id, (currentWidget) => {
+                    if (currentWidget.type !== "note") {
+                      return currentWidget;
+                    }
+
+                    return {
+                      ...currentWidget,
+                      body: event.target.value,
+                    };
+                  })
+                }
+                value={widget.body}
+              />
+              <div className={styles.noteChecklist} aria-hidden="true">
+                {widget.body.split("\n").filter(Boolean).map((line) => (
+                  <span className={styles.noteCheckRow} key={line}>
+                    <span className={styles.noteBox} />
+                    <span>{line}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {widget.type === "markdown" ? (
+            <div className={styles.markdownWidget}>
+              <textarea
+                className={styles.markdownTextarea}
+                onChange={(event) =>
+                  updateWidget(widget.id, (currentWidget) => {
+                    if (currentWidget.type !== "markdown") {
+                      return currentWidget;
+                    }
+
+                    return {
+                      ...currentWidget,
+                      source: event.target.value,
+                    };
+                  })
+                }
+                value={widget.source}
+              />
+              <div className={styles.markdownPreview}>
+                <MiniMarkdown source={widget.source} />
+              </div>
+            </div>
+          ) : null}
+
+          {widget.type === "clock" ? (
+            (() => {
+              const clockView = widget.view ?? "analog";
+              const widgetClock = formatClock(displayNow, widget.timezone);
+              const hourAngle = isClockLive ? ((widgetClock.hour % 12) + widgetClock.minute / 60) * 30 : 0;
+              const minuteAngle = isClockLive ? widgetClock.minute * 6 : 0;
+              const secondAngle = isClockLive ? widgetClock.second * 6 : 0;
+
+              return (
+                <div className={`${styles.clockCard} ${styles[`clockCard${clockView[0].toUpperCase()}${clockView.slice(1)}`]}`}>
+                  {clockView !== "digital" ? (
+                    <div className={styles.analogClock} aria-hidden="true">
+                      {Array.from({ length: 12 }, (_, index) => (
+                        <span
+                          className={styles.clockTick}
+                          key={index}
+                          style={{ transform: `rotate(${index * 30}deg) translateY(${clockView === "compact" ? "-2.7rem" : "-4.3rem"})` }}
+                        />
+                      ))}
+                      {isClockLive ? (
+                        <>
+                          <span className={styles.clockHandHour} style={{ transform: `rotate(${hourAngle}deg)` }} />
+                          <span className={styles.clockHandMinute} style={{ transform: `rotate(${minuteAngle}deg)` }} />
+                          <span className={styles.clockHandSecond} style={{ transform: `rotate(${secondAngle}deg)` }} />
+                          <span className={styles.clockPin} />
+                        </>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  <div className={styles.digitalClock}>
+                    <p className={styles.clockLocation}>{getClockZoneLabel(widget)}</p>
+                    <strong className={styles.clockTime}>{widgetClock.time}</strong>
+                    {clockView !== "compact" ? <p className={styles.clockCaption}>{widget.caption}</p> : null}
+                  </div>
+                  <p className={styles.clockDate}>{widgetClock.date}</p>
+                </div>
+              );
+            })()
+          ) : null}
+
+          {widget.type === "weather" ? (
+            <div className={`${styles.weatherCard} ${styles[`weatherCard${(widget.view ?? "summary")[0].toUpperCase()}${(widget.view ?? "summary").slice(1)}`]}`}>
+              <div className={styles.weatherHeader}>
+                {(widget.view ?? "summary") !== "compact" ? (
+                  <div className={styles.weatherIcon} aria-hidden="true">
+                    <span className={styles.weatherSun} />
+                    <span className={styles.weatherCloud} />
+                  </div>
+                ) : null}
+                <div>
+                  <p className={styles.weatherLocation}>{widget.location}</p>
+                  <p className={styles.weatherCondition}>{widget.condition}</p>
+                </div>
+                <strong className={styles.weatherTemp}>{widget.temperature}</strong>
+              </div>
+              {(widget.view ?? "summary") !== "compact" ? (
+                <div className={styles.weatherRange}>
+                  <span>H {widget.high}</span>
+                  <span>L {widget.low}</span>
+                </div>
+              ) : null}
+              {(widget.view ?? "summary") !== "compact" ? <p className={styles.weatherNote}>{widget.note}</p> : null}
+            </div>
+          ) : null}
+        </div>
+
+        <button
+          aria-label="Resize widget"
+          className={`${styles.resizeHandle} ${isStackedLayout ? styles.resizeHandleHidden : ""}`}
+          onPointerDown={(event) => {
+            event.stopPropagation();
+            beginInteraction(widget, "resize", event);
+          }}
+          type="button"
+        />
+      </article>
+    );
+  };
+  const stackedNoteWidgets = isStackedLayout ? widgets.filter((widget): widget is NoteWidget => widget.type === "note") : [];
+  const stackedUtilityWidgets = isStackedLayout
+    ? widgets.filter((widget): widget is ClockWidget | WeatherWidget => widget.type === "clock" || widget.type === "weather")
+    : [];
+  const stackedMarkdownWidgets = isStackedLayout ? widgets.filter((widget): widget is MarkdownWidget => widget.type === "markdown") : [];
+  const stackedLinkGroupWidgets = isStackedLayout ? widgets.filter((widget): widget is LinkGroupWidget => widget.type === "linkGroup") : [];
+  const stackedLinkWidgets = isStackedLayout ? widgets.filter((widget): widget is LinkWidget => widget.type === "link") : [];
+  const stackedFallbackWidgets = isStackedLayout
+    ? widgets.filter(
+        (widget) =>
+          widget.type !== "note" &&
+          widget.type !== "clock" &&
+          widget.type !== "weather" &&
+          widget.type !== "markdown" &&
+          widget.type !== "linkGroup" &&
+          widget.type !== "link",
+      )
+    : [];
 
   return (
     <main className={`${styles.page} ${themeClassName(theme)}`}>
@@ -1766,21 +2178,29 @@ export function PersonalMemoBoard() {
           {openPanel === "theme" ? (
             <section className={styles.themePanel}>
               <div className={styles.controlSection}>
-                <div className={styles.segmentedControl}>
-                  {themeModes.map((mode) => (
+                <div className={styles.themeGrid}>
+                  {themeOptions.map((option) => (
                     <button
-                      className={mode === theme ? styles.segmentActive : styles.segment}
-                      key={mode}
+                      className={option.mode === theme ? styles.themeCardActive : styles.themeCard}
+                      key={option.mode}
                       onClick={() => {
                         startTransition(() => {
-                          setTheme(mode);
+                          setTheme(option.mode);
                         });
                         setOpenPanel(null);
                       }}
                       type="button"
                     >
-                      <Icon className={styles.pillIcon} name="theme" />
-                      {themeLabels[mode]}
+                      <span className={styles.themePreview} aria-hidden="true">
+                        {option.swatches.map((swatch) => (
+                          <span className={styles.themeSwatch} key={swatch} style={{ background: swatch }} />
+                        ))}
+                      </span>
+                      <span className={styles.themeCardCopy}>
+                        <span className={styles.themeCardEyebrow}>{option.eyebrow}</span>
+                        <span className={styles.themeCardTitle}>{option.label}</span>
+                        <span>{option.description}</span>
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -1826,267 +2246,53 @@ export function PersonalMemoBoard() {
             </div>
           ) : null}
 
-          {widgets.map((widget) => {
-            const widgetClassName = `${styles.widget} ${activeWidgetId === widget.id ? styles.widgetActive : ""} ${
-              widget.type === "note" ? styles[`noteTone${widget.noteTone[0].toUpperCase()}${widget.noteTone.slice(1)}`] : ""
-            }`;
-            const renderedMinimumSize = getRenderedMinimumSize(widget, boardScale);
-            const widgetStyle = isStackedLayout
-              ? undefined
-              : {
-                  left: widget.x * boardScale,
-                  top: widget.y * boardScale,
-                  width: widget.width * boardScale,
-                  height: widget.height * boardScale,
-                  minWidth: renderedMinimumSize.width,
-                  minHeight: renderedMinimumSize.height,
-                };
-
-            if (widget.type === "link") {
-              const faviconUrl = getFaviconUrl(widget.url);
-
-              return (
-                <article
-                  className={`${widgetClassName} ${styles.linkWidget} ${collectingLinkIds.includes(widget.id) ? styles.linkWidgetCollecting : ""}`}
-                  key={widget.id}
-                  onDoubleClick={() => window.open(widget.url, "_blank", "noopener,noreferrer")}
-                  onPointerDown={(event) => beginInteraction(widget, "move", event)}
-                  style={widgetStyle}
-                  title={`${widget.label} · ${getHostLabel(widget.url)}`}
-                >
-                  <a
-                    aria-label={`Open ${widget.label}`}
-                    className={styles.singleLinkBody}
-                    href={widget.url}
-                    rel="noreferrer"
-                    target="_blank"
-                    title={`${widget.label} · ${getHostLabel(widget.url)}`}
-                  >
-                    <span className={`${styles.linkMark} ${styles.linkMarkLarge} ${styles[`linkTone${widget.tone[0].toUpperCase()}${widget.tone.slice(1)}`]}`}>
-                      <span className={styles.linkFallbackMark}>{widget.mark}</span>
-                      {faviconUrl ? (
-                        <img
-                          alt=""
-                          className={styles.linkFavicon}
-                          onError={(event) => {
-                            event.currentTarget.style.display = "none";
-                          }}
-                          src={faviconUrl}
-                        />
-                      ) : null}
-                    </span>
-                    <span className={styles.singleLinkLabel}>{widget.label}</span>
-                    <span className={styles.singleLinkHost}>{getHostLabel(widget.url)}</span>
-                  </a>
-                </article>
-              );
-            }
-
-            if (widget.type === "linkGroup") {
-              return (
-                <article className={`${widgetClassName} ${styles.linkGroupWidget}`} key={widget.id} style={widgetStyle}>
-                  <button
-                    className={styles.linkGroupBody}
-                    data-settings-trigger="true"
-                    onClick={() => setOpenInventoryWidgetId((currentWidgetId) => (currentWidgetId === widget.id ? null : widget.id))}
-                    type="button"
-                  >
-                    <span className={styles.clipMark} aria-hidden="true">
-                      <Icon className={styles.clipIcon} name="clip" />
-                      <span className={styles.linkCountBadge}>{widget.links.length}</span>
-                    </span>
-                  </button>
-                </article>
-              );
-            }
-
-            return (
-              <article className={widgetClassName} key={widget.id} style={widgetStyle}>
-              <header
-                className={`${styles.widgetHeader} ${isStackedLayout ? styles.widgetHeaderStatic : ""}`}
-                onPointerDown={(event) => beginInteraction(widget, "move", event)}
-              >
-                <input
-                  aria-label="Widget title"
-                  className={styles.widgetTitleInput}
-                  onChange={(event) =>
-                    updateWidget(widget.id, (currentWidget) => ({
-                      ...currentWidget,
-                      title: event.target.value,
-                    }))
-                  }
-                  value={widget.title}
-                />
-                <div className={styles.widgetActions} onPointerDown={(event) => event.stopPropagation()}>
-                  {widget.type === "note" ? (
-                    <button
-                      aria-label="Open note settings"
-                      className={activeSettingsWidgetId === widget.id ? styles.iconButtonActive : styles.iconButton}
-                      data-settings-trigger="true"
-                      onClick={(event) => openSettingsForWidget(widget.id, event)}
-                      type="button"
-                    >
-                      <Icon className={styles.iconSvg} name="palette" />
-                    </button>
-                  ) : null}
-
-                  {widget.type === "clock" || widget.type === "weather" ? (
-                    <button
-                      aria-label="Configure widget"
-                      className={activeSettingsWidgetId === widget.id ? styles.iconButtonActive : styles.iconButton}
-                      data-settings-trigger="true"
-                      onClick={(event) => openSettingsForWidget(widget.id, event)}
-                      type="button"
-                    >
-                      <Icon className={styles.iconSvg} name="settings" />
-                    </button>
-                  ) : null}
-
-                  <button
-                    aria-label="Remove widget"
-                    className={styles.iconButton}
-                    onClick={() => removeWidget(widget.id)}
-                    type="button"
-                  >
-                    <Icon className={styles.iconSvg} name="trash" />
-                  </button>
+          {isStackedLayout ? (
+            <>
+              {stackedNoteWidgets.length > 0 ? (
+                <div className={styles.stackedHeroSection}>
+                  {stackedNoteWidgets.map((widget, index) => renderWidget(widget, index === 0 ? styles.stackedHeroWidget : undefined))}
                 </div>
-              </header>
+              ) : null}
 
-              <div className={styles.widgetBody}>
-                {widget.type === "note" ? (
-                  <div className={styles.noteBody}>
-                    <textarea
-                      className={styles.noteTextarea}
-                      onChange={(event) =>
-                        updateWidget(widget.id, (currentWidget) => {
-                          if (currentWidget.type !== "note") {
-                            return currentWidget;
-                          }
-
-                          return {
-                            ...currentWidget,
-                            body: event.target.value,
-                          };
-                        })
-                      }
-                      value={widget.body}
-                    />
-                    <div className={styles.noteChecklist} aria-hidden="true">
-                      {widget.body.split("\n").filter(Boolean).map((line) => (
-                        <span className={styles.noteCheckRow} key={line}>
-                          <span className={styles.noteBox} />
-                          <span>{line}</span>
-                        </span>
-                      ))}
+              {stackedUtilityWidgets.length > 0 ? (
+                <div className={styles.stackedUtilityRow}>
+                  {stackedUtilityWidgets.map((widget) => (
+                    <div className={styles.stackedUtilityItem} key={widget.id}>
+                      {renderWidget(widget, styles.stackedUtilityWidget)}
                     </div>
-                  </div>
-                ) : null}
+                  ))}
+                </div>
+              ) : null}
 
-                {widget.type === "markdown" ? (
-                  <div className={styles.markdownWidget}>
-                    <textarea
-                      className={styles.markdownTextarea}
-                      onChange={(event) =>
-                        updateWidget(widget.id, (currentWidget) => {
-                          if (currentWidget.type !== "markdown") {
-                            return currentWidget;
-                          }
+              {stackedMarkdownWidgets.length > 0 ? (
+                <div className={styles.stackedSection}>
+                  {stackedMarkdownWidgets.map((widget) => renderWidget(widget))}
+                </div>
+              ) : null}
 
-                          return {
-                            ...currentWidget,
-                            source: event.target.value,
-                          };
-                        })
-                      }
-                      value={widget.source}
-                    />
-                    <div className={styles.markdownPreview}>
-                      <MiniMarkdown source={widget.source} />
-                    </div>
-                  </div>
-                ) : null}
+              {stackedLinkGroupWidgets.length > 0 ? (
+                <div className={styles.stackedSection}>
+                  {stackedLinkGroupWidgets.map((widget) => renderWidget(widget, styles.stackedInventoryWidget))}
+                </div>
+              ) : null}
 
-                {widget.type === "clock" ? (
-                  (() => {
-                    const clockView = widget.view ?? "analog";
-                    const widgetClock = formatClock(displayNow, widget.timezone);
-                    const hourAngle = isClockLive ? ((widgetClock.hour % 12) + widgetClock.minute / 60) * 30 : 0;
-                    const minuteAngle = isClockLive ? widgetClock.minute * 6 : 0;
-                    const secondAngle = isClockLive ? widgetClock.second * 6 : 0;
+              {stackedLinkWidgets.length > 0 ? (
+                <div className={styles.stackedCompactRail}>
+                  {stackedLinkWidgets.map((widget) => renderWidget(widget))}
+                </div>
+              ) : null}
 
-                    return (
-                      <div className={`${styles.clockCard} ${styles[`clockCard${clockView[0].toUpperCase()}${clockView.slice(1)}`]}`}>
-                        {clockView !== "digital" ? (
-                          <div className={styles.analogClock} aria-hidden="true">
-                            {Array.from({ length: 12 }, (_, index) => (
-                              <span
-                                className={styles.clockTick}
-                                key={index}
-                                style={{ transform: `rotate(${index * 30}deg) translateY(${clockView === "compact" ? "-2.7rem" : "-4.3rem"})` }}
-                              />
-                            ))}
-                            {isClockLive ? (
-                              <>
-                                <span className={styles.clockHandHour} style={{ transform: `rotate(${hourAngle}deg)` }} />
-                                <span className={styles.clockHandMinute} style={{ transform: `rotate(${minuteAngle}deg)` }} />
-                                <span className={styles.clockHandSecond} style={{ transform: `rotate(${secondAngle}deg)` }} />
-                                <span className={styles.clockPin} />
-                              </>
-                            ) : null}
-                          </div>
-                        ) : null}
-                        <div className={styles.digitalClock}>
-                          <p className={styles.clockLocation}>{getClockZoneLabel(widget)}</p>
-                          <strong className={styles.clockTime}>{widgetClock.time}</strong>
-                          {clockView !== "compact" ? <p className={styles.clockCaption}>{widget.caption}</p> : null}
-                        </div>
-                        <p className={styles.clockDate}>{widgetClock.date}</p>
-                      </div>
-                    );
-                  })()
-                ) : null}
+              {stackedFallbackWidgets.length > 0 ? (
+                <div className={styles.stackedSection}>
+                  {stackedFallbackWidgets.map((widget) => renderWidget(widget))}
+                </div>
+              ) : null}
+            </>
+          ) : (
+            widgets.map((widget) => renderWidget(widget))
+          )}
 
-                {widget.type === "weather" ? (
-                  <div className={`${styles.weatherCard} ${styles[`weatherCard${(widget.view ?? "summary")[0].toUpperCase()}${(widget.view ?? "summary").slice(1)}`]}`}>
-                    <div className={styles.weatherHeader}>
-                      {(widget.view ?? "summary") !== "compact" ? (
-                        <div className={styles.weatherIcon} aria-hidden="true">
-                          <span className={styles.weatherSun} />
-                          <span className={styles.weatherCloud} />
-                        </div>
-                      ) : null}
-                      <div>
-                        <p className={styles.weatherLocation}>{widget.location}</p>
-                        <p className={styles.weatherCondition}>{widget.condition}</p>
-                      </div>
-                      <strong className={styles.weatherTemp}>{widget.temperature}</strong>
-                    </div>
-                    {(widget.view ?? "summary") !== "compact" ? (
-                      <div className={styles.weatherRange}>
-                        <span>H {widget.high}</span>
-                        <span>L {widget.low}</span>
-                      </div>
-                    ) : null}
-                    {(widget.view ?? "summary") === "detail" ? <p className={styles.weatherNote}>{widget.note}</p> : null}
-                  </div>
-                ) : null}
-              </div>
-
-              <button
-                aria-label="Resize widget"
-                className={`${styles.resizeHandle} ${isStackedLayout ? styles.resizeHandleHidden : ""}`}
-                onPointerDown={(event) => {
-                  event.stopPropagation();
-                  beginInteraction(widget, "resize", event);
-                }}
-                type="button"
-              />
-              </article>
-            );
-          })}
-
-          {activeInventoryWidget ? (
+          {activeInventoryWidget && !isStackedLayout ? (
             <section className={styles.linkInventoryPanel} style={inventoryPanelStyle}>
               <header className={styles.linkInventoryHeader}>
                 <div>
@@ -2165,7 +2371,7 @@ export function PersonalMemoBoard() {
 
               <button
                 aria-label="Resize link inventory"
-                className={`${styles.resizeHandle} ${isStackedLayout ? styles.resizeHandleHidden : ""}`}
+                className={`${styles.resizeHandle} ${styles.inventoryResizeHandle} ${isStackedLayout ? styles.resizeHandleHidden : ""}`}
                 onPointerDown={(event) => beginInventoryResize(activeInventoryWidget, event)}
                 type="button"
               />

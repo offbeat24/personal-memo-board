@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Design Improvement Report - Board Home</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f7f4ef;
+        --surface: #ffffff;
+        --text: #221d18;
+        --muted: #665e57;
+        --line: #e8e0d5;
+        --accent: #dbeeff;
+        --accent-border: #b6d6ff;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: linear-gradient(180deg, #faf7f2, #f1ebe3);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        line-height: 1.65;
+      }
+      main {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 32px 20px 64px;
+      }
+      h1, h2, h3 { line-height: 1.25; }
+      h1 { margin-top: 0; }
+      .callout {
+        padding: 16px 18px;
+        border-radius: 16px;
+        background: var(--accent);
+        border: 1px solid var(--accent-border);
+      }
+      img {
+        display: block;
+        max-width: 100%;
+        margin: 16px 0;
+        border-radius: 18px;
+        box-shadow: 0 16px 40px rgba(30, 26, 22, 0.12);
+      }
+      pre {
+        overflow: auto;
+        padding: 14px 16px;
+        border-radius: 14px;
+        background: #f5efe7;
+        border: 1px solid var(--line);
+      }
+      code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      ul { padding-left: 18px; }
+      a { color: #235bb3; }
+      hr { border: 0; border-top: 1px solid var(--line); margin: 32px 0; }
+      .muted { color: var(--muted); }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Design Improvement: Board Home</h1>
+      <section class="callout">
+        <strong>TL;DR</strong>
+        <p>보드의 중심을 단순한 코르크판 데모에서, 테마 무드와 오늘의 상태를 먼저 보여주는 개인용 시작 보드로 옮긴다.</p>
+      </section>
+
+      <h2>Current State</h2>
+      <img src="references/current-desktop.png" alt="Current desktop board" />
+      <p class="muted">현재 보드는 메타포와 배치 방향은 맞지만, 테마 선택과 위젯 역할 계층이 약하고 첫 화면의 안내력이 부족했다.</p>
+
+      <h2>Improvement Ideas</h2>
+
+      <h3>1. 분위기판을 먼저 보여주는 헤더로 바꾸기</h3>
+      <p>Milanote와 Notion식 요약 구조를 참고해, 상단에서 테마 성격, 저장 상태, 시계/날씨/메모 요약을 한 번에 보여준다.</p>
+      <pre><code>┌────────────────────────────────────────────────────────────┐
+│ 시현의 보드            5월 12일 화요일         [Theme]     │
+│ ┌────────────────────────────────────────────────────────┐ │
+│ │ Quiet planning                                         │ │
+│ │ 메모 5개 | 현재 위치 09:14 | Seoul 24°C | Saved locally │ │
+│ │ [운동하기] [프로젝트 기획]                              │ │
+│ └────────────────────────────────────────────────────────┘ │
+└────────────────────────────────────────────────────────────┘</code></pre>
+
+      <h3>2. 테마 선택기를 갤러리형 프리셋으로 바꾸기</h3>
+      <p>TabNook, PanelFlow처럼 테마를 라벨이 아닌 무드 카드로 고를 수 있게 하고, 색상 스와치와 설명을 함께 노출한다.</p>
+      <pre><code>┌──────────────────────── Theme ────────────────────────┐
+│ ┌────────────┐ ┌────────────┐                         │
+│ │■■■         │ │■■■         │                         │
+│ │Warm default│ │Editorial   │                         │
+│ │Refined cork│ │Clean desk  │                         │
+│ └────────────┘ └────────────┘                         │
+└───────────────────────────────────────────────────────┘</code></pre>
+
+      <h3>3. 위젯마다 다른 표면과 정보 밀도를 주기</h3>
+      <p>메모는 줄 노트, 마크다운은 저널 카드, 시계는 계기판, 날씨는 예보 태그 카드처럼 구분해 시각적 스캔 속도를 높인다.</p>
+
+      <h3>4. 링크 묶음 위젯을 작은 도구함으로 키우기</h3>
+      <p>아이콘만 있는 클립 대신 이름과 개수를 같이 보여 주는 링크 도구함으로 바꿔 기능을 빠르게 이해할 수 있게 한다.</p>
+
+      <hr />
+
+      <h2>References</h2>
+      <ul>
+        <li><a href="https://milanote.com/">Milanote</a></li>
+        <li><a href="https://www.notion.com/help/guides/turn-a-page-into-a-dashboard-with-notion">Notion dashboard guide</a></li>
+        <li><a href="https://www.tabnook.com/">TabNook</a></li>
+        <li><a href="https://www.panelflow.io/">PanelFlow</a></li>
+      </ul>
+      <p class="muted">외부 레퍼런스 이미지는 세션 네트워크 제한으로 로컬 저장하지 못해, 공식 링크로 대체했다.</p>
+    </main>
+  </body>
+</html>

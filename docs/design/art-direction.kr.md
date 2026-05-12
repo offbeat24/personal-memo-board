@@ -20,6 +20,15 @@
 - editorial desktop surfaces with gentle material contrast
 - stationery desk setups where paper and tools feel arranged rather than cluttered
 
+## 1차 테마 팩
+
+- refined cork: 기본 메타포를 가장 직접적으로 보여주는 웜 코르크 보드
+- clean desk: 종이와 책상 재질을 정리해 읽기 밀도를 높이는 데스크 모드
+- minimal focus: 채도를 낮춰 메모와 일정 읽기에 집중하는 조용한 모드
+- modular canvas: 조금 더 전시형으로 보드를 정돈하는 소프트 캔버스 모드
+- sunrise paper: 하루 시작용으로 살구빛과 장밋빛 종이층을 쓰는 모드
+- harbor glass: 링크와 정보 위젯 구조를 또렷하게 보여주는 회청색 유리 모드
+
 ## 피해야 할 패턴
 
 - generic SaaS dashboard chrome

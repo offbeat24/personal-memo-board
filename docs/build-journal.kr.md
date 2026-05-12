@@ -11,3 +11,5 @@
 - 2026-05-11: 첫 구현 루프를 시작하기 위한 초기 실행 계획을 로드했다.
 - 2026-05-11: 첫 구현 범위와 evidence 정책을 현재 문서 기준으로 정리했다.
 - 2026-05-11: art direction과 UI 원칙 문서를 기준으로 첫 디자인 가이드를 고정했다.
+- 2026-05-12: board-home 리디자인을 위해 `lazyweb-design-improve` 리포트를 `.lazyweb/design-improve/board-home-2026-05-12/`에 기록했다.
+- 2026-05-12: 상단 분위기판, 갤러리형 테마 chooser, 신규 `sunrise`/`harbor` 테마, 위젯 표면 재설계를 구현했다.
