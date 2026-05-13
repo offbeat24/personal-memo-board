@@ -3239,3 +3239,86 @@
   max-width: 100%;
   font-size: 0.62rem;
 }
+
+/* Stacked grid cells preserve span aspect ratio: 1x1/2x2/3x3 stay square. */
+.boardStacked {
+  --stacked-cell-size: calc((100vw - 4rem) / 3);
+  grid-auto-rows: var(--stacked-cell-size);
+}
+
+.boardStacked .linkGroupWidget {
+  width: auto !important;
+  height: auto !important;
+  margin: 0;
+}
+
+.boardStacked .linkGroupBody {
+  border-radius: inherit;
+  background:
+    radial-gradient(circle at 30% 20%, color-mix(in srgb, var(--accent-soft) 76%, transparent), transparent 58%),
+    color-mix(in srgb, var(--surface-solid) 78%, transparent);
+  box-shadow:
+    0 1rem 2rem rgba(48, 39, 29, 0.12),
+    inset 0 0 0 1px rgba(58, 47, 38, 0.08);
+}
+
+.boardStacked .clipMark {
+  width: clamp(2.2rem, 36cqw, 3.25rem);
+  height: clamp(2.2rem, 36cqw, 3.25rem);
+}
+
+.boardStacked .linkInventoryPanel {
+  position: fixed;
+  left: 1rem !important;
+  right: 1rem;
+  top: 5.75rem !important;
+  z-index: 48;
+  width: auto !important;
+  height: auto !important;
+  max-height: calc(100dvh - 7rem);
+  min-width: 0;
+  min-height: 0;
+  border-radius: 1.2rem;
+}
+
+.boardStacked .inventoryGrid {
+  overflow: auto;
+  max-height: min(28rem, calc(100dvh - 15rem));
+}
+
+.noteTextarea:not(:focus),
+.markdownTextarea:not(:focus) {
+  pointer-events: none;
+}
+
+.settingsDangerRow {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.settingsRemoveButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.52rem 0.74rem 0.52rem 0.56rem;
+  background: color-mix(in srgb, #b33a2f 12%, var(--surface-solid));
+  color: #8b2d25;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 850;
+}
+
+.settingsRemoveButton span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 999px;
+  background: #b33a2f;
+  color: #fffaf0;
+  font-size: 1rem;
+  line-height: 1;
+}

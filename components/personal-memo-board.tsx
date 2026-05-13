@@ -450,7 +450,7 @@ function getDefaultStackedSpan(widget: Widget): Pick<StackedGridPlacement, "colS
     case "markdown":
       return { colSpan: 3, rowSpan: 2 };
     case "linkGroup":
-      return { colSpan: 3, rowSpan: 2 };
+      return { colSpan: 1, rowSpan: 1 };
     case "link":
       return { colSpan: 1, rowSpan: 1 };
   }
@@ -671,8 +671,8 @@ function packStackedGridPlacements(
     }
 
     const defaultSpan = getDefaultStackedSpan(widget);
-    const colSpan = sourcePlacements?.[widgetId]?.colSpan ?? defaultSpan.colSpan;
-    const rowSpan = sourcePlacements?.[widgetId]?.rowSpan ?? defaultSpan.rowSpan;
+    const colSpan = widget.type === "linkGroup" ? defaultSpan.colSpan : sourcePlacements?.[widgetId]?.colSpan ?? defaultSpan.colSpan;
+    const rowSpan = widget.type === "linkGroup" ? defaultSpan.rowSpan : sourcePlacements?.[widgetId]?.rowSpan ?? defaultSpan.rowSpan;
     let rowStart = 1;
     let found = false;
 
@@ -1456,7 +1456,7 @@ export function PersonalMemoBoard() {
   const hasHydratedRef = useRef(false);
   const saveTimerRef = useRef<number | null>(null);
   const widgetsRef = useRef<Widget[]>(initialWidgets);
-  const openInventoryWidgetIdRef = useRef<string | null>("link-stack");
+  const openInventoryWidgetIdRef = useRef<string | null>(null);
   const [theme, setTheme] = useState<ThemeMode>("cork");
   const [widgets, setWidgets] = useState<Widget[]>(initialWidgets);
   const [stackedGrid, setStackedGrid] = useState<StackedGridState>(createEmptyStackedGridState);
@@ -1469,7 +1469,7 @@ export function PersonalMemoBoard() {
   const [stackedEditMode, setStackedEditMode] = useState(false);
   const [stackedDragWidgetId, setStackedDragWidgetId] = useState<string | null>(null);
   const [settingsPopoverPlacement, setSettingsPopoverPlacement] = useState<PopoverPlacement | null>(null);
-  const [openInventoryWidgetId, setOpenInventoryWidgetId] = useState<string | null>("link-stack");
+  const [openInventoryWidgetId, setOpenInventoryWidgetId] = useState<string | null>(null);
   const [inventoryDrag, setInventoryDrag] = useState<InventoryDragState | null>(null);
   const [collectingLinkIds, setCollectingLinkIds] = useState<string[]>([]);
   const [placingWidgetType, setPlacingWidgetType] = useState<Widget["type"] | null>(null);
@@ -2372,18 +2372,12 @@ export function PersonalMemoBoard() {
 
     if (widget.type === "linkGroup") {
       if (isStackedLayout) {
-        const visibleLinkCount = stackedPlacement
-          ? stackedPlacement.colSpan === 1 && stackedPlacement.rowSpan === 1
-            ? 2
-            : widget.links.length
-          : widget.links.length;
-        const visibleLinks = widget.links.slice(0, visibleLinkCount);
-
         return (
           <article
             className={[
               styles.widget,
-              styles.widgetLinkGroupExpanded,
+              styles.widgetLinkGroupShell,
+              styles.linkGroupWidget,
               stackedEditMode && canReorderInStack ? styles.widgetEditableMode : "",
               stackedVariant ? styles[`stackedVariant${stackedVariant.size[0].toUpperCase()}${stackedVariant.size.slice(1)}`] : "",
               stackedVariant ? styles[`stackedShape${stackedVariant.shape[0].toUpperCase()}${stackedVariant.shape.slice(1)}`] : "",
@@ -2426,59 +2420,16 @@ export function PersonalMemoBoard() {
             }}
             style={widgetStyle}
           >
-            <header className={`${styles.widgetHeader} ${styles.widgetHeaderBare} ${styles.widgetHeaderStatic} ${stackedEditMode && canReorderInStack ? styles.widgetHeaderEditable : ""}`}>
-              <div className={styles.widgetActions} onPointerDown={(event) => event.stopPropagation()}>
-                <button
-                  aria-label="Edit inventory links"
-                  className={activeSettingsWidgetId === widget.id ? styles.iconButtonActive : styles.iconButton}
-                  data-settings-trigger="true"
-                  onClick={(event) => openSettingsForWidget(widget.id, event)}
-                  type="button"
-                >
-                  <Icon className={styles.iconSvg} name="edit" />
-                </button>
-                <button
-                  aria-label="Remove widget"
-                  className={styles.iconButton}
-                  onClick={() => removeWidget(widget.id)}
-                  type="button"
-                >
-                  <Icon className={styles.iconSvg} name="trash" />
-                </button>
-              </div>
-            </header>
-            <div className={styles.mobileInventoryBody}>
-              <div className={styles.mobileInventoryGrid}>
-                {visibleLinks.map((link) => {
-                  const faviconUrl = getFaviconUrl(link.url);
-                  return (
-                    <a
-                      className={styles.mobileInventoryLink}
-                      href={link.url}
-                      key={link.id}
-                      rel="noreferrer"
-                      target="_blank"
-                      title={link.label}
-                    >
-                      <span className={`${styles.linkMark} ${styles.linkMarkLarge} ${styles[`linkTone${link.tone[0].toUpperCase()}${link.tone.slice(1)}`]}`}>
-                        <span className={styles.linkFallbackMark}>{link.mark}</span>
-                        {faviconUrl ? (
-                          <img
-                            alt=""
-                            className={styles.linkFavicon}
-                            onError={(event) => {
-                              event.currentTarget.style.display = "none";
-                            }}
-                            src={faviconUrl}
-                          />
-                        ) : null}
-                      </span>
-                      <span>{link.label}</span>
-                    </a>
-                  );
-                })}
-              </div>
-            </div>
+            <button
+              className={styles.linkGroupBody}
+              data-settings-trigger="true"
+              onClick={() => setOpenInventoryWidgetId((currentWidgetId) => (currentWidgetId === widget.id ? null : widget.id))}
+              type="button"
+            >
+              <span className={styles.clipMark} aria-hidden="true">
+                <Icon className={styles.clipIcon} name="clip" />
+              </span>
+            </button>
           </article>
         );
       }
@@ -2567,8 +2518,8 @@ export function PersonalMemoBoard() {
                 data-settings-trigger="true"
                 onClick={(event) => openSettingsForWidget(widget.id, event)}
                 type="button"
-              >
-                <Icon className={styles.iconSvg} name="palette" />
+                >
+                <Icon className={styles.iconSvg} name="settings" />
               </button>
             ) : null}
 
@@ -2591,8 +2542,8 @@ export function PersonalMemoBoard() {
                 data-settings-trigger="true"
                 onClick={(event) => openSettingsForWidget(widget.id, event)}
                 type="button"
-              >
-                <Icon className={styles.iconSvg} name="sliders" />
+                >
+                <Icon className={styles.iconSvg} name="settings" />
               </button>
             ) : null}
 
@@ -2933,7 +2884,7 @@ export function PersonalMemoBoard() {
             widgets.map((widget) => renderWidget(widget))
           )}
 
-          {activeInventoryWidget && !isStackedLayout ? (
+          {activeInventoryWidget ? (
             <section className={styles.linkInventoryPanel} style={inventoryPanelStyle}>
               <header className={styles.linkInventoryHeader}>
                 <div>
@@ -2956,7 +2907,7 @@ export function PersonalMemoBoard() {
                     onClick={(event) => openSettingsForWidget(activeInventoryWidget.id, event)}
                     type="button"
                   >
-                    <Icon className={styles.iconSvg} name="edit" />
+                    <Icon className={styles.iconSvg} name="settings" />
                   </button>
                   <button
                     aria-label="Close link inventory"
@@ -3270,7 +3221,7 @@ export function PersonalMemoBoard() {
             </div>
           ) : null}
 
-          {isStackedLayout && activeSettingsWidget.type !== "link" ? (
+          {isStackedLayout && activeSettingsWidget.type !== "link" && activeSettingsWidget.type !== "linkGroup" ? (
             <div className={styles.settingsSection}>
               <p className={styles.settingsLabel}>Size</p>
               <div className={styles.viewButtonGroup}>
@@ -3294,6 +3245,21 @@ export function PersonalMemoBoard() {
               </div>
             </div>
           ) : null}
+
+          <div className={styles.settingsDangerRow}>
+            <button
+              aria-label="Remove widget"
+              className={styles.settingsRemoveButton}
+              onClick={() => {
+                removeWidget(activeSettingsWidget.id);
+                setActiveSettingsWidgetId(null);
+              }}
+              type="button"
+            >
+              <span aria-hidden="true">-</span>
+              Remove widget
+            </button>
+          </div>
         </section>
       ) : null}
 
