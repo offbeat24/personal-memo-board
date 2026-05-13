@@ -3072,3 +3072,170 @@
 .stackedSpan3x1 .mobileInventoryGrid {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
+
+/* Interaction and overflow refinements. */
+.desktopDragHandle,
+.iconButton,
+.iconButtonActive,
+.miniIconButton,
+.removeButton {
+  width: 1.75rem;
+  height: 1.75rem;
+  min-width: 1.75rem;
+  min-height: 1.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-solid) 76%, transparent);
+  color: color-mix(in srgb, var(--page-text) 68%, transparent);
+  box-shadow:
+    0 0.45rem 1rem rgba(47, 39, 31, 0.08),
+    inset 0 0 0 1px rgba(58, 47, 38, 0.07);
+}
+
+.desktopDragHandle .iconSvg,
+.iconButton .iconSvg,
+.iconButtonActive .iconSvg,
+.miniIconButton .iconSvg,
+.removeButton .iconSvg {
+  width: 0.82rem;
+  height: 0.82rem;
+}
+
+.iconButtonActive {
+  background: var(--accent-strong);
+  color: var(--surface-solid);
+}
+
+.stackedVariantCompact .iconButton,
+.stackedVariantCompact .iconButtonActive,
+.stackedVariantCompact .desktopDragHandle {
+  width: 1.75rem;
+  height: 1.75rem;
+  min-width: 1.75rem;
+  min-height: 1.75rem;
+}
+
+.stackedVariantCompact .iconSvg {
+  width: 0.82rem;
+  height: 0.82rem;
+}
+
+.noteChecklist,
+.markdownPreview,
+.mobileInventoryBody {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--page-text) 24%, transparent) transparent;
+}
+
+.noteChecklist::-webkit-scrollbar,
+.markdownPreview::-webkit-scrollbar,
+.mobileInventoryBody::-webkit-scrollbar {
+  width: 0.38rem;
+  height: 0.38rem;
+}
+
+.noteChecklist::-webkit-scrollbar-thumb,
+.markdownPreview::-webkit-scrollbar-thumb,
+.mobileInventoryBody::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--page-text) 22%, transparent);
+}
+
+.noteChecklist {
+  max-height: 100%;
+  overflow: auto;
+  padding-right: 0.1rem;
+}
+
+.noteBodyCompact .noteChecklist,
+.stackedVariantCompact .noteChecklist,
+.stackedSpan1x1 .noteChecklist,
+.stackedSpan1x2 .noteChecklist,
+.stackedSpan2x1 .noteChecklist {
+  overflow: auto;
+}
+
+.markdownPreview {
+  overflow: auto;
+  padding-right: 0.1rem;
+}
+
+.stackedVariantCompact .markdownPreview,
+.stackedSpan1x1 .markdownPreview,
+.stackedSpan1x2 .markdownPreview,
+.stackedSpan2x1 .markdownPreview {
+  display: block;
+  overflow: auto;
+}
+
+.weatherMetaRow {
+  min-width: 0;
+}
+
+.weatherNote {
+  max-width: 100%;
+  min-width: 0;
+  white-space: normal;
+}
+
+.stackedShapeTall .weatherNote,
+.stackedSpan1x2 .weatherNote,
+.stackedSpan1x3 .weatherNote {
+  display: none;
+}
+
+.stackedSpan2x2 .weatherMetaRow,
+.stackedSpan2x3 .weatherMetaRow,
+.stackedSpan3x2 .weatherMetaRow,
+.stackedSpan3x3 .weatherMetaRow {
+  grid-template-columns: 1fr;
+  align-items: start;
+}
+
+.stackedSpan3x2 .weatherMetaRow,
+.stackedSpan3x3 .weatherMetaRow {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.mobileInventoryBody {
+  overflow: auto;
+  padding-right: 0.1rem;
+}
+
+.mobileInventoryGrid {
+  align-content: start;
+  padding-bottom: 0.1rem;
+}
+
+.stackedSpan1x1 .mobileInventoryGrid,
+.stackedSpan1x2 .mobileInventoryGrid,
+.stackedSpan1x3 .mobileInventoryGrid {
+  grid-template-columns: 1fr;
+}
+
+.stackedSpan2x1 .mobileInventoryGrid,
+.stackedSpan2x2 .mobileInventoryGrid,
+.stackedSpan2x3 .mobileInventoryGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.stackedSpan3x1 .mobileInventoryGrid,
+.stackedSpan3x2 .mobileInventoryGrid,
+.stackedSpan3x3 .mobileInventoryGrid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.stackedSpan1x1 .mobileInventoryLink,
+.stackedSpan1x2 .mobileInventoryLink,
+.stackedSpan1x3 .mobileInventoryLink {
+  justify-items: center;
+  background: rgba(255, 255, 255, 0.42);
+}
+
+.stackedSpan1x1 .mobileInventoryLink span:last-child,
+.stackedSpan1x2 .mobileInventoryLink span:last-child,
+.stackedSpan1x3 .mobileInventoryLink span:last-child {
+  display: block;
+  max-width: 100%;
+  font-size: 0.62rem;
+}

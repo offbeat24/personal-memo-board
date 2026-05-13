@@ -2373,17 +2373,9 @@ export function PersonalMemoBoard() {
     if (widget.type === "linkGroup") {
       if (isStackedLayout) {
         const visibleLinkCount = stackedPlacement
-          ? stackedPlacement.colSpan === 1
-            ? stackedPlacement.rowSpan === 1
-              ? 1
-              : 2
-            : stackedPlacement.rowSpan === 1
-              ? stackedPlacement.colSpan === 3
-                ? 4
-                : 2
-              : stackedVariant?.size === "medium"
-                ? 6
-                : widget.links.length
+          ? stackedPlacement.colSpan === 1 && stackedPlacement.rowSpan === 1
+            ? 2
+            : widget.links.length
           : widget.links.length;
         const visibleLinks = widget.links.slice(0, visibleLinkCount);
 
