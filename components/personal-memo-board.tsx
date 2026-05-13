@@ -90,6 +90,8 @@ type StoredWidget = Widget | LegacyLinksWidget;
 type StoredState = {
   theme: ThemeMode;
   widgets: StoredWidget[];
+  stackedLayout?: Partial<StackedLayoutState>;
+  stackedGrid?: StackedGridState;
 };
 
 type InteractionState = {
@@ -142,12 +144,65 @@ type IconName =
   | "collapse"
   | "clip";
 
-const STORAGE_KEY = "personal-memo-board/v11";
+type StackedViewportMode = "phone" | "tablet";
+type StackedLayoutDensity = "full" | "paired";
+
+type StackedViewportLayout = {
+  order: string[];
+  densityById: Record<string, StackedLayoutDensity>;
+};
+
+type StackedLayoutState = Record<StackedViewportMode, StackedViewportLayout>;
+
+type StackedBlock =
+  | {
+      type: "full";
+      widget: Widget;
+    }
+  | {
+      type: "paired";
+      widgets: Widget[];
+    };
+
+type GridSpanValue = 1 | 2 | 3;
+
+type StackedGridPlacement = {
+  colStart: number;
+  rowStart: number;
+  colSpan: GridSpanValue;
+  rowSpan: GridSpanValue;
+};
+
+type StackedGridState = {
+  version: 1;
+  placements: Record<string, StackedGridPlacement>;
+};
+
+type StackedVariantSize = "compact" | "medium" | "large";
+type StackedVariantShape = "square" | "wide" | "tall";
+
+const STORAGE_KEY = "personal-memo-board/v13";
 const BOARD_BASE_WIDTH = 1360;
 const BOARD_STACK_BREAKPOINT = 760;
+const BOARD_PHONE_BREAKPOINT = 560;
 const BOARD_TOP_SAFE_ZONE = 92;
 const LINK_ICON_WIDTH = 82;
 const LINK_ICON_HEIGHT = 86;
+const STACKED_GRID_COLUMNS = 3;
+const STACKED_ROW_SIZE = 116;
+const STACKED_GAP_SIZE = 12;
+
+const STACKED_SPAN_PRESETS: Array<{ label: string; colSpan: GridSpanValue; rowSpan: GridSpanValue }> = [
+  { label: "1x1", colSpan: 1, rowSpan: 1 },
+  { label: "1x2", colSpan: 1, rowSpan: 2 },
+  { label: "1x3", colSpan: 1, rowSpan: 3 },
+  { label: "2x1", colSpan: 2, rowSpan: 1 },
+  { label: "2x2", colSpan: 2, rowSpan: 2 },
+  { label: "2x3", colSpan: 2, rowSpan: 3 },
+  { label: "3x1", colSpan: 3, rowSpan: 1 },
+  { label: "3x2", colSpan: 3, rowSpan: 2 },
+  { label: "3x3", colSpan: 3, rowSpan: 3 },
+];
 
 const themeOptions: Array<{
   mode: ThemeMode;
@@ -370,6 +425,370 @@ function getMinimumSize(widget: Widget) {
   return getOptimalSize(widget);
 }
 
+function createEmptyStackedViewportLayout(): StackedViewportLayout {
+  return {
+    order: [],
+    densityById: {},
+  };
+}
+
+function createDefaultStackedLayoutState(): StackedLayoutState {
+  return {
+    phone: createEmptyStackedViewportLayout(),
+    tablet: createEmptyStackedViewportLayout(),
+  };
+}
+
+function getDefaultStackedSpan(widget: Widget): Pick<StackedGridPlacement, "colSpan" | "rowSpan"> {
+  switch (widget.type) {
+    case "note":
+      return { colSpan: 3, rowSpan: 2 };
+    case "clock":
+      return { colSpan: 2, rowSpan: 2 };
+    case "weather":
+      return { colSpan: 2, rowSpan: 2 };
+    case "markdown":
+      return { colSpan: 3, rowSpan: 2 };
+    case "linkGroup":
+      return { colSpan: 3, rowSpan: 2 };
+    case "link":
+      return { colSpan: 1, rowSpan: 1 };
+  }
+}
+
+function createEmptyStackedGridState(): StackedGridState {
+  return {
+    version: 1,
+    placements: {},
+  };
+}
+
+function hashString(value: string) {
+  return value.split("").reduce((result, character) => result + character.charCodeAt(0), 0);
+}
+
+function isStackedAdjustableWidget(widget: Widget) {
+  return widget.type !== "link";
+}
+
+function supportsStackedDensity(widget: Widget) {
+  return widget.type === "clock" || widget.type === "weather";
+}
+
+function getDefaultStackedDensity(widget: Widget): StackedLayoutDensity {
+  return supportsStackedDensity(widget) ? "paired" : "full";
+}
+
+function getStackedViewportMode(boardWidth: number): StackedViewportMode | null {
+  if (boardWidth > BOARD_STACK_BREAKPOINT) {
+    return null;
+  }
+
+  return boardWidth <= BOARD_PHONE_BREAKPOINT ? "phone" : "tablet";
+}
+
+function buildDefaultStackedOrder(widgets: Widget[]) {
+  const priorityByType: Record<Widget["type"], number> = {
+    note: 0,
+    clock: 1,
+    weather: 1,
+    markdown: 2,
+    linkGroup: 3,
+    link: 4,
+  };
+
+  return widgets
+    .filter(isStackedAdjustableWidget)
+    .map((widget, index) => ({
+      id: widget.id,
+      priority: priorityByType[widget.type] ?? 9,
+      index,
+    }))
+    .sort((left, right) => left.priority - right.priority || left.index - right.index)
+    .map((item) => item.id);
+}
+
+function resolveStackedViewportLayout(widgets: Widget[], viewportLayout?: StackedViewportLayout | null) {
+  const stackedWidgets = widgets.filter(isStackedAdjustableWidget);
+  const stackedWidgetIds = new Set(stackedWidgets.map((widget) => widget.id));
+  const defaultOrder = buildDefaultStackedOrder(widgets);
+  const storedOrder = (viewportLayout?.order ?? []).filter((widgetId) => stackedWidgetIds.has(widgetId));
+  const missingIds = defaultOrder.filter((widgetId) => !storedOrder.includes(widgetId));
+  const order = [...storedOrder, ...missingIds];
+  const densityById = stackedWidgets.reduce<Record<string, StackedLayoutDensity>>((result, widget) => {
+    result[widget.id] = viewportLayout?.densityById?.[widget.id] ?? getDefaultStackedDensity(widget);
+    return result;
+  }, {});
+
+  return {
+    order,
+    densityById,
+  };
+}
+
+function normalizeStoredStackedLayout(input?: Partial<StackedLayoutState>) {
+  const defaultState = createDefaultStackedLayoutState();
+
+  if (!input) {
+    return defaultState;
+  }
+
+  for (const viewportMode of ["phone", "tablet"] as const) {
+    const entry = input[viewportMode];
+
+    if (!entry || typeof entry !== "object") {
+      continue;
+    }
+
+    defaultState[viewportMode] = {
+      order: Array.isArray(entry.order) ? entry.order.filter((item): item is string => typeof item === "string") : [],
+      densityById:
+        entry.densityById && typeof entry.densityById === "object"
+          ? Object.fromEntries(
+              Object.entries(entry.densityById).filter(
+                (entry): entry is [string, StackedLayoutDensity] =>
+                  typeof entry[0] === "string" && (entry[1] === "full" || entry[1] === "paired"),
+              ),
+            )
+          : {},
+    };
+  }
+
+  return defaultState;
+}
+
+function buildStackedBlocks(orderedWidgets: Widget[], densityById: Record<string, StackedLayoutDensity>) {
+  const blocks: StackedBlock[] = [];
+  let pairedBuffer: Widget[] = [];
+
+  const flushPairedBuffer = () => {
+    if (pairedBuffer.length === 0) {
+      return;
+    }
+
+    blocks.push({
+      type: "paired",
+      widgets: pairedBuffer,
+    });
+    pairedBuffer = [];
+  };
+
+  for (const widget of orderedWidgets) {
+    if ((densityById[widget.id] ?? getDefaultStackedDensity(widget)) === "paired") {
+      pairedBuffer.push(widget);
+
+      if (pairedBuffer.length === 2) {
+        flushPairedBuffer();
+      }
+
+      continue;
+    }
+
+    flushPairedBuffer();
+    blocks.push({
+      type: "full",
+      widget,
+    });
+  }
+
+  flushPairedBuffer();
+
+  return blocks;
+}
+
+function getDefaultStackedOrder(widgets: Widget[]) {
+  return buildDefaultStackedOrder(widgets);
+}
+
+function getOrderFromStackedGrid(widgets: Widget[], stackedGrid?: StackedGridState | null) {
+  const defaultOrder = getDefaultStackedOrder(widgets);
+
+  if (!stackedGrid) {
+    return defaultOrder;
+  }
+
+  const sortedIds = Object.entries(stackedGrid.placements)
+    .sort((left, right) => left[1].rowStart - right[1].rowStart || left[1].colStart - right[1].colStart)
+    .map(([widgetId]) => widgetId)
+    .filter((widgetId) => defaultOrder.includes(widgetId));
+
+  const missingIds = defaultOrder.filter((widgetId) => !sortedIds.includes(widgetId));
+  return [...sortedIds, ...missingIds];
+}
+
+function packStackedGridPlacements(
+  widgets: Widget[],
+  orderedIds: string[],
+  sourcePlacements?: Record<string, StackedGridPlacement>,
+): Record<string, StackedGridPlacement> {
+  const placements: Record<string, StackedGridPlacement> = {};
+  const occupancy = new Set<string>();
+
+  const canPlace = (colStart: number, rowStart: number, colSpan: number, rowSpan: number) => {
+    if (colStart + colSpan - 1 > STACKED_GRID_COLUMNS) {
+      return false;
+    }
+
+    for (let rowOffset = 0; rowOffset < rowSpan; rowOffset += 1) {
+      for (let colOffset = 0; colOffset < colSpan; colOffset += 1) {
+        const key = `${rowStart + rowOffset}:${colStart + colOffset}`;
+
+        if (occupancy.has(key)) {
+          return false;
+        }
+      }
+    }
+
+    return true;
+  };
+
+  const occupy = (colStart: number, rowStart: number, colSpan: number, rowSpan: number) => {
+    for (let rowOffset = 0; rowOffset < rowSpan; rowOffset += 1) {
+      for (let colOffset = 0; colOffset < colSpan; colOffset += 1) {
+        occupancy.add(`${rowStart + rowOffset}:${colStart + colOffset}`);
+      }
+    }
+  };
+
+  for (const widgetId of orderedIds) {
+    const widget = widgets.find((item) => item.id === widgetId);
+
+    if (!widget || widget.type === "link") {
+      continue;
+    }
+
+    const defaultSpan = getDefaultStackedSpan(widget);
+    const colSpan = sourcePlacements?.[widgetId]?.colSpan ?? defaultSpan.colSpan;
+    const rowSpan = sourcePlacements?.[widgetId]?.rowSpan ?? defaultSpan.rowSpan;
+    let rowStart = 1;
+    let found = false;
+
+    while (!found) {
+      for (let colStart = 1; colStart <= STACKED_GRID_COLUMNS - colSpan + 1; colStart += 1) {
+        if (!canPlace(colStart, rowStart, colSpan, rowSpan)) {
+          continue;
+        }
+
+        placements[widgetId] = {
+          colStart,
+          rowStart,
+          colSpan,
+          rowSpan,
+        };
+        occupy(colStart, rowStart, colSpan, rowSpan);
+        found = true;
+        break;
+      }
+
+      rowStart += 1;
+    }
+  }
+
+  return placements;
+}
+
+function migrateLegacyStackedOrder(widgets: Widget[], legacyLayout?: Partial<StackedLayoutState>) {
+  const preferredOrder = legacyLayout?.phone?.order?.length ? legacyLayout.phone.order : legacyLayout?.tablet?.order ?? [];
+  const defaultOrder = getDefaultStackedOrder(widgets);
+  const filteredPreferred = preferredOrder.filter((widgetId) => defaultOrder.includes(widgetId));
+  const missingIds = defaultOrder.filter((widgetId) => !filteredPreferred.includes(widgetId));
+  return [...filteredPreferred, ...missingIds];
+}
+
+function normalizeStoredStackedGrid(widgets: Widget[], stackedGrid?: StackedGridState, legacyLayout?: Partial<StackedLayoutState>): StackedGridState {
+  const orderedIds = stackedGrid
+    ? getOrderFromStackedGrid(widgets, stackedGrid)
+    : migrateLegacyStackedOrder(widgets, legacyLayout);
+
+  return {
+    version: 1,
+    placements: packStackedGridPlacements(widgets, orderedIds, stackedGrid?.placements),
+  } satisfies StackedGridState;
+}
+
+function reorderStackedGridState(
+  widgets: Widget[],
+  stackedGrid: StackedGridState,
+  draggedWidgetId: string,
+  targetWidgetId: string,
+): StackedGridState {
+  if (draggedWidgetId === targetWidgetId) {
+    return stackedGrid;
+  }
+
+  const order = getOrderFromStackedGrid(widgets, stackedGrid);
+  const fromIndex = order.indexOf(draggedWidgetId);
+  const targetIndex = order.indexOf(targetWidgetId);
+
+  if (fromIndex === -1 || targetIndex === -1) {
+    return stackedGrid;
+  }
+
+  const nextOrder = [...order];
+  const [movedId] = nextOrder.splice(fromIndex, 1);
+  const insertionIndex = fromIndex < targetIndex ? targetIndex - 1 : targetIndex;
+
+  if (nextOrder[insertionIndex] === movedId) {
+    return stackedGrid;
+  }
+
+  nextOrder.splice(insertionIndex, 0, movedId);
+
+  return {
+    version: 1,
+    placements: packStackedGridPlacements(widgets, nextOrder, stackedGrid.placements),
+  };
+}
+
+function resizeStackedGridWidget(
+  widgets: Widget[],
+  stackedGrid: StackedGridState,
+  widgetId: string,
+  nextSpan: Pick<StackedGridPlacement, "colSpan" | "rowSpan">,
+): StackedGridState {
+  const order = getOrderFromStackedGrid(widgets, stackedGrid);
+
+  return {
+    version: 1,
+    placements: packStackedGridPlacements(widgets, order, {
+      ...stackedGrid.placements,
+      [widgetId]: {
+        ...(stackedGrid.placements[widgetId] ?? {
+          colStart: 1,
+          rowStart: 1,
+        }),
+        colSpan: nextSpan.colSpan,
+        rowSpan: nextSpan.rowSpan,
+      },
+    }),
+  };
+}
+
+function getStackedVariant(size: Pick<StackedGridPlacement, "colSpan" | "rowSpan">): { size: StackedVariantSize; shape: StackedVariantShape } {
+  const area = size.colSpan * size.rowSpan;
+
+  let variantSize: StackedVariantSize = "medium";
+
+  if (area <= 2) {
+    variantSize = "compact";
+  } else if (area >= 6) {
+    variantSize = "large";
+  }
+
+  let shape: StackedVariantShape = "square";
+
+  if (size.colSpan > size.rowSpan) {
+    shape = "wide";
+  } else if (size.rowSpan > size.colSpan) {
+    shape = "tall";
+  }
+
+  return {
+    size: variantSize,
+    shape,
+  };
+}
+
 function getResizeMinimumSize(widget: Widget, scale: number) {
   const minimumSize = getMinimumSize(widget);
 
@@ -415,14 +834,14 @@ function getOptimalSize(widget: Widget) {
     const view = widget.view ?? "summary";
 
     if (view === "compact") {
-      return { width: 260, height: 144 };
+      return { width: 280, height: 160 };
     }
 
     if (view === "detail") {
-      return { width: 320, height: 244 };
+      return { width: 340, height: 244 };
     }
 
-    return { width: 300, height: 200 };
+    return { width: 340, height: 216 };
   }
 
   if (widget.type === "markdown") {
@@ -1027,12 +1446,15 @@ export function PersonalMemoBoard() {
   const openInventoryWidgetIdRef = useRef<string | null>("link-stack");
   const [theme, setTheme] = useState<ThemeMode>("cork");
   const [widgets, setWidgets] = useState<Widget[]>(initialWidgets);
+  const [stackedGrid, setStackedGrid] = useState<StackedGridState>(createEmptyStackedGridState);
   const [activeWidgetId, setActiveWidgetId] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState("Starter board loaded.");
   const [now, setNow] = useState<Date | null>(null);
   const [boardWidth, setBoardWidth] = useState(BOARD_BASE_WIDTH);
   const [openPanel, setOpenPanel] = useState<"theme" | "widgets" | null>(null);
   const [activeSettingsWidgetId, setActiveSettingsWidgetId] = useState<string | null>(null);
+  const [stackedEditMode, setStackedEditMode] = useState(false);
+  const [stackedDragWidgetId, setStackedDragWidgetId] = useState<string | null>(null);
   const [settingsPopoverPlacement, setSettingsPopoverPlacement] = useState<PopoverPlacement | null>(null);
   const [openInventoryWidgetId, setOpenInventoryWidgetId] = useState<string | null>("link-stack");
   const [inventoryDrag, setInventoryDrag] = useState<InventoryDragState | null>(null);
@@ -1047,18 +1469,27 @@ export function PersonalMemoBoard() {
   }, [widgets]);
 
   useEffect(() => {
+    setStackedGrid((currentGrid) => normalizeStoredStackedGrid(widgets, currentGrid));
+  }, [widgets]);
+
+  useEffect(() => {
     openInventoryWidgetIdRef.current = openInventoryWidgetId;
   }, [openInventoryWidgetId]);
 
   useEffect(() => {
-    const saved = window.localStorage.getItem(STORAGE_KEY) ?? window.localStorage.getItem("personal-memo-board/v7");
+    const saved =
+      window.localStorage.getItem(STORAGE_KEY) ??
+      window.localStorage.getItem("personal-memo-board/v11") ??
+      window.localStorage.getItem("personal-memo-board/v7");
     if (saved) {
       try {
         const parsed = JSON.parse(saved) as StoredState;
         if (isThemeMode(parsed.theme) && parsed.widgets) {
           startTransition(() => {
             setTheme(parsed.theme);
-            setWidgets(normalizeStoredWidgets(parsed.widgets));
+            const normalizedWidgets = normalizeStoredWidgets(parsed.widgets);
+            setWidgets(normalizedWidgets);
+            setStackedGrid(normalizeStoredStackedGrid(normalizedWidgets, parsed.stackedGrid, parsed.stackedLayout));
             setSaveStatus("Loaded your saved board.");
           });
         }
@@ -1116,6 +1547,7 @@ export function PersonalMemoBoard() {
       JSON.stringify({
         theme,
         widgets,
+        stackedGrid,
       } satisfies StoredState),
     );
     setSaveStatus("Saved locally.");
@@ -1127,7 +1559,7 @@ export function PersonalMemoBoard() {
     saveTimerRef.current = window.setTimeout(() => {
       setSaveStatus("All changes saved locally.");
     }, 1200);
-  }, [theme, widgets]);
+  }, [stackedGrid, theme, widgets]);
 
   useEffect(() => {
     const handlePointerMove = (event: PointerEvent) => {
@@ -1422,6 +1854,8 @@ export function PersonalMemoBoard() {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setActiveSettingsWidgetId(null);
+        setStackedEditMode(false);
+        setStackedDragWidgetId(null);
       }
     };
 
@@ -1484,6 +1918,27 @@ export function PersonalMemoBoard() {
   function updateWidget(widgetId: string, mutate: (widget: Widget) => Widget) {
     setWidgets((currentWidgets) =>
       currentWidgets.map((widget) => (widget.id === widgetId ? mutate(widget) : widget)),
+    );
+  }
+
+  function reorderStackedWidget(draggedWidgetId: string, targetWidgetId: string) {
+    if (!isStackedLayout) {
+      return;
+    }
+
+    setStackedGrid((currentGrid) => reorderStackedGridState(widgetsRef.current, currentGrid, draggedWidgetId, targetWidgetId));
+  }
+
+  function setStackedWidgetSpan(widgetId: string, colSpan: GridSpanValue, rowSpan: GridSpanValue) {
+    if (!isStackedLayout) {
+      return;
+    }
+
+    setStackedGrid((currentGrid) =>
+      resizeStackedGridWidget(widgetsRef.current, currentGrid, widgetId, {
+        colSpan,
+        rowSpan,
+      }),
     );
   }
 
@@ -1762,10 +2217,18 @@ export function PersonalMemoBoard() {
   }
 
   const isStackedLayout = boardWidth <= BOARD_STACK_BREAKPOINT;
+  useEffect(() => {
+    if (!isStackedLayout) {
+      setStackedEditMode(false);
+      setStackedDragWidgetId(null);
+    }
+  }, [isStackedLayout]);
   const boardScale = isStackedLayout ? 1 : Math.min(1, boardWidth / BOARD_BASE_WIDTH);
   const boardHeight = Math.max(720, ...widgets.map((widget) => widget.y + widget.height + 48)) * boardScale;
   const displayNow = now ?? new Date(0);
   const isClockLive = now !== null;
+  const resolvedStackedGrid = isStackedLayout ? normalizeStoredStackedGrid(widgets, stackedGrid) : stackedGrid;
+  const stackedGridOrder = isStackedLayout ? getOrderFromStackedGrid(widgets, resolvedStackedGrid) : [];
   const headerDate = new Intl.DateTimeFormat("ko-KR", {
     weekday: "long",
     month: "long",
@@ -1790,6 +2253,13 @@ export function PersonalMemoBoard() {
         }
       : undefined;
   const renderWidget = (widget: Widget, extraClassName?: string) => {
+    const stackedPlacement = isStackedLayout ? resolvedStackedGrid.placements[widget.id] ?? null : null;
+    const stackedOrderIndex = isStackedLayout ? stackedGridOrder.indexOf(widget.id) : -1;
+    const canReorderInStack = stackedOrderIndex >= 0;
+    const canDragInStack = canReorderInStack && stackedEditMode;
+    const stackedVariant = stackedPlacement ? getStackedVariant(stackedPlacement) : null;
+    const stackedSpanClass = stackedPlacement ? styles[`stackedSpan${stackedPlacement.colSpan}x${stackedPlacement.rowSpan}`] : "";
+    const motionSeed = hashString(widget.id);
     const widgetClassName = [
       styles.widget,
       activeWidgetId === widget.id ? styles.widgetActive : "",
@@ -1800,13 +2270,26 @@ export function PersonalMemoBoard() {
       widget.type === "weather" ? styles.widgetWeatherShell : "",
       widget.type === "linkGroup" ? styles.widgetLinkGroupShell : "",
       widget.type === "link" ? styles.widgetLinkShell : "",
+      stackedEditMode && canReorderInStack ? styles.widgetEditableMode : "",
+      stackedVariant ? styles[`stackedVariant${stackedVariant.size[0].toUpperCase()}${stackedVariant.size.slice(1)}`] : "",
+      stackedVariant ? styles[`stackedShape${stackedVariant.shape[0].toUpperCase()}${stackedVariant.shape.slice(1)}`] : "",
+      stackedSpanClass,
+      stackedDragWidgetId === widget.id ? styles.widgetDragging : "",
       extraClassName ?? "",
     ]
       .filter(Boolean)
       .join(" ");
     const renderedMinimumSize = getRenderedMinimumSize(widget, boardScale);
-    const widgetStyle = isStackedLayout
-      ? undefined
+    const widgetStyle: CSSProperties | undefined = isStackedLayout
+      ? stackedPlacement
+        ? {
+            gridColumn: `${stackedPlacement.colStart} / span ${stackedPlacement.colSpan}`,
+            gridRow: `${stackedPlacement.rowStart} / span ${stackedPlacement.rowSpan}`,
+            ["--widget-bob-offset" as string]: `${3 + (motionSeed % 3)}px`,
+            ["--widget-bob-duration" as string]: `${1.18 + (motionSeed % 5) * 0.08}s`,
+            ["--widget-bob-delay" as string]: `${(motionSeed % 7) * 0.06}s`,
+          }
+        : undefined
       : {
           left: widget.x * boardScale,
           top: widget.y * boardScale,
@@ -1858,20 +2341,69 @@ export function PersonalMemoBoard() {
 
     if (widget.type === "linkGroup") {
       if (isStackedLayout) {
+        const visibleLinkCount = stackedPlacement
+          ? stackedPlacement.colSpan === 1
+            ? stackedPlacement.rowSpan === 1
+              ? 1
+              : 2
+            : stackedPlacement.rowSpan === 1
+              ? stackedPlacement.colSpan === 3
+                ? 4
+                : 2
+              : stackedVariant?.size === "medium"
+                ? 6
+                : widget.links.length
+          : widget.links.length;
+        const visibleLinks = widget.links.slice(0, visibleLinkCount);
+
         return (
-          <article className={`${styles.widget} ${styles.widgetLinkGroupExpanded} ${extraClassName ?? ""}`} key={widget.id}>
-            <header className={`${styles.widgetHeader} ${styles.widgetHeaderStatic}`}>
-              <input
-                aria-label="Widget title"
-                className={styles.widgetTitleInput}
-                onChange={(event) =>
-                  updateWidget(widget.id, (currentWidget) => ({
-                    ...currentWidget,
-                    title: event.target.value,
-                  }))
-                }
-                value={widget.title}
-              />
+          <article
+            className={[
+              styles.widget,
+              styles.widgetLinkGroupExpanded,
+              stackedEditMode && canReorderInStack ? styles.widgetEditableMode : "",
+              stackedVariant ? styles[`stackedVariant${stackedVariant.size[0].toUpperCase()}${stackedVariant.size.slice(1)}`] : "",
+              stackedVariant ? styles[`stackedShape${stackedVariant.shape[0].toUpperCase()}${stackedVariant.shape.slice(1)}`] : "",
+              stackedSpanClass,
+              stackedDragWidgetId === widget.id ? styles.widgetDragging : "",
+              extraClassName ?? "",
+            ]
+              .filter(Boolean)
+              .join(" ")}
+            draggable={canDragInStack}
+            key={widget.id}
+            onDragOver={(event) => {
+              if (!canDragInStack || !stackedDragWidgetId || stackedDragWidgetId === widget.id) {
+                return;
+              }
+
+              event.preventDefault();
+              reorderStackedWidget(stackedDragWidgetId, widget.id);
+            }}
+            onDrop={(event) => {
+              if (!canDragInStack || !stackedDragWidgetId || stackedDragWidgetId === widget.id) {
+                return;
+              }
+
+              event.preventDefault();
+              setStackedDragWidgetId(null);
+            }}
+            onDragEnd={() => {
+              setStackedDragWidgetId(null);
+            }}
+            onDragStart={(event) => {
+              if (!canDragInStack) {
+                event.preventDefault();
+                return;
+              }
+
+              event.dataTransfer.effectAllowed = "move";
+              event.dataTransfer.setData("text/plain", widget.id);
+              setStackedDragWidgetId(widget.id);
+            }}
+            style={widgetStyle}
+          >
+            <header className={`${styles.widgetHeader} ${styles.widgetHeaderBare} ${styles.widgetHeaderStatic} ${stackedEditMode && canReorderInStack ? styles.widgetHeaderEditable : ""}`}>
               <div className={styles.widgetActions} onPointerDown={(event) => event.stopPropagation()}>
                 <button
                   aria-label="Edit inventory links"
@@ -1894,7 +2426,7 @@ export function PersonalMemoBoard() {
             </header>
             <div className={styles.mobileInventoryBody}>
               <div className={styles.mobileInventoryGrid}>
-                {widget.links.map((link) => {
+                {visibleLinks.map((link) => {
                   const faviconUrl = getFaviconUrl(link.url);
                   return (
                     <a
@@ -1946,22 +2478,49 @@ export function PersonalMemoBoard() {
     }
 
     return (
-      <article className={widgetClassName} key={widget.id} style={widgetStyle}>
+      <article
+        className={widgetClassName}
+        draggable={canDragInStack}
+        key={widget.id}
+        onDragOver={(event) => {
+          if (!canDragInStack || !stackedDragWidgetId || stackedDragWidgetId === widget.id) {
+            return;
+          }
+
+          event.preventDefault();
+          reorderStackedWidget(stackedDragWidgetId, widget.id);
+        }}
+        onDrop={(event) => {
+          if (!canDragInStack || !stackedDragWidgetId || stackedDragWidgetId === widget.id) {
+            return;
+          }
+
+          event.preventDefault();
+          setStackedDragWidgetId(null);
+        }}
+        onDragEnd={() => {
+          setStackedDragWidgetId(null);
+        }}
+        onDragStart={(event) => {
+          if (!canDragInStack) {
+            event.preventDefault();
+            return;
+          }
+
+          event.dataTransfer.effectAllowed = "move";
+          event.dataTransfer.setData("text/plain", widget.id);
+          setStackedDragWidgetId(widget.id);
+        }}
+        style={widgetStyle}
+      >
         <header
-          className={`${styles.widgetHeader} ${isStackedLayout ? styles.widgetHeaderStatic : ""}`}
-          onPointerDown={(event) => beginInteraction(widget, "move", event)}
-        >
-          <input
-            aria-label="Widget title"
-            className={styles.widgetTitleInput}
-            onChange={(event) =>
-              updateWidget(widget.id, (currentWidget) => ({
-                ...currentWidget,
-                title: event.target.value,
-              }))
+          className={`${styles.widgetHeader} ${styles.widgetHeaderBare} ${isStackedLayout ? styles.widgetHeaderStatic : ""} ${stackedEditMode && canReorderInStack ? styles.widgetHeaderEditable : ""}`}
+          onPointerDown={(event) => {
+            if (!isStackedLayout) {
+              beginInteraction(widget, "move", event);
             }
-            value={widget.title}
-          />
+          }}
+        >
           <div className={styles.widgetActions} onPointerDown={(event) => event.stopPropagation()}>
             {widget.type === "note" ? (
               <button
@@ -1987,6 +2546,18 @@ export function PersonalMemoBoard() {
               </button>
             ) : null}
 
+            {widget.type === "markdown" && isStackedLayout ? (
+              <button
+                aria-label="Configure widget"
+                className={activeSettingsWidgetId === widget.id ? styles.iconButtonActive : styles.iconButton}
+                data-settings-trigger="true"
+                onClick={(event) => openSettingsForWidget(widget.id, event)}
+                type="button"
+              >
+                <Icon className={styles.iconSvg} name="sliders" />
+              </button>
+            ) : null}
+
             <button
               aria-label="Remove widget"
               className={styles.iconButton}
@@ -2000,7 +2571,7 @@ export function PersonalMemoBoard() {
 
         <div className={styles.widgetBody}>
           {widget.type === "note" ? (
-            <div className={styles.noteBody}>
+            <div className={`${styles.noteBody} ${stackedVariant?.size === "compact" ? styles.noteBodyCompact : ""} ${stackedVariant?.size === "large" ? styles.noteBodyLarge : ""}`}>
               <textarea
                 className={styles.noteTextarea}
                 onChange={(event) =>
@@ -2018,7 +2589,22 @@ export function PersonalMemoBoard() {
                 value={widget.body}
               />
               <div className={styles.noteChecklist} aria-hidden="true">
-                {widget.body.split("\n").filter(Boolean).map((line) => (
+                {widget.body
+                  .split("\n")
+                  .filter(Boolean)
+                  .slice(
+                    0,
+                    stackedPlacement?.rowSpan === 1
+                      ? stackedPlacement.colSpan === 3
+                        ? 2
+                        : 1
+                      : stackedVariant?.size === "compact"
+                        ? 1
+                        : stackedVariant?.size === "medium"
+                          ? 3
+                          : 6,
+                  )
+                  .map((line) => (
                   <span className={styles.noteCheckRow} key={line}>
                     <span className={styles.noteBox} />
                     <span>{line}</span>
@@ -2029,7 +2615,7 @@ export function PersonalMemoBoard() {
           ) : null}
 
           {widget.type === "markdown" ? (
-            <div className={styles.markdownWidget}>
+            <div className={`${styles.markdownWidget} ${stackedVariant?.size === "compact" ? styles.markdownWidgetCompact : ""} ${stackedVariant?.size === "large" ? styles.markdownWidgetLarge : ""}`}>
               <textarea
                 className={styles.markdownTextarea}
                 onChange={(event) =>
@@ -2047,21 +2633,40 @@ export function PersonalMemoBoard() {
                 value={widget.source}
               />
               <div className={styles.markdownPreview}>
-                <MiniMarkdown source={widget.source} />
+                <MiniMarkdown
+                  source={
+                    stackedPlacement?.rowSpan === 1
+                      ? widget.source.split("\n").filter(Boolean).slice(0, stackedPlacement.colSpan === 3 ? 3 : 2).join("\n")
+                      : stackedVariant?.size === "compact"
+                        ? widget.source.split("\n").filter(Boolean).slice(0, 2).join("\n")
+                        : stackedVariant?.size === "medium"
+                          ? widget.source.split("\n").slice(0, 5).join("\n")
+                          : widget.source
+                  }
+                />
               </div>
             </div>
           ) : null}
 
           {widget.type === "clock" ? (
             (() => {
-              const clockView = widget.view ?? "analog";
+              const clockView =
+                stackedVariant?.size === "compact"
+                  ? "digital"
+                  : stackedVariant?.size === "large"
+                    ? "analog"
+                    : widget.view ?? "analog";
               const widgetClock = formatClock(displayNow, widget.timezone);
               const hourAngle = isClockLive ? ((widgetClock.hour % 12) + widgetClock.minute / 60) * 30 : 0;
               const minuteAngle = isClockLive ? widgetClock.minute * 6 : 0;
               const secondAngle = isClockLive ? widgetClock.second * 6 : 0;
 
               return (
-                <div className={`${styles.clockCard} ${styles[`clockCard${clockView[0].toUpperCase()}${clockView.slice(1)}`]}`}>
+                <div
+                  className={`${styles.clockCard} ${styles[`clockCard${clockView[0].toUpperCase()}${clockView.slice(1)}`]} ${
+                    stackedVariant ? styles[`clockCard${stackedVariant.shape[0].toUpperCase()}${stackedVariant.shape.slice(1)}`] : ""
+                  }`}
+                >
                   {clockView !== "digital" ? (
                     <div className={styles.analogClock} aria-hidden="true">
                       {Array.from({ length: 12 }, (_, index) => (
@@ -2084,36 +2689,46 @@ export function PersonalMemoBoard() {
                   <div className={styles.digitalClock}>
                     <p className={styles.clockLocation}>{getClockZoneLabel(widget)}</p>
                     <strong className={styles.clockTime}>{widgetClock.time}</strong>
-                    {clockView !== "compact" ? <p className={styles.clockCaption}>{widget.caption}</p> : null}
+                    {stackedVariant?.size !== "compact" && clockView !== "compact" ? <p className={styles.clockCaption}>{widget.caption}</p> : null}
                   </div>
-                  <p className={styles.clockDate}>{widgetClock.date}</p>
+                  {stackedVariant?.size !== "compact" ? <p className={styles.clockDate}>{widgetClock.date}</p> : null}
                 </div>
               );
             })()
           ) : null}
 
           {widget.type === "weather" ? (
-            <div className={`${styles.weatherCard} ${styles[`weatherCard${(widget.view ?? "summary")[0].toUpperCase()}${(widget.view ?? "summary").slice(1)}`]}`}>
-              <div className={styles.weatherHeader}>
-                {(widget.view ?? "summary") !== "compact" ? (
-                  <div className={styles.weatherIcon} aria-hidden="true">
-                    <span className={styles.weatherSun} />
-                    <span className={styles.weatherCloud} />
+            <div
+              className={`${styles.weatherCard} ${styles[`weatherCard${(widget.view ?? "summary")[0].toUpperCase()}${(widget.view ?? "summary").slice(1)}`]} ${
+                stackedVariant ? styles[`weatherCard${stackedVariant.shape[0].toUpperCase()}${stackedVariant.shape.slice(1)}`] : ""
+              } ${stackedVariant?.size === "compact" ? styles.weatherCardCompactVariant : ""}`}
+            >
+              <div className={styles.weatherTopline}>
+                <div className={styles.weatherIdentity}>
+                  {(widget.view ?? "summary") !== "compact" && stackedVariant?.size !== "compact" ? (
+                    <div className={styles.weatherIcon} aria-hidden="true">
+                      <span className={styles.weatherSun} />
+                      <span className={styles.weatherCloud} />
+                    </div>
+                  ) : null}
+                  <div className={styles.weatherCopy}>
+                    <p className={styles.weatherLocation}>{widget.location}</p>
+                    <p className={styles.weatherCondition}>{widget.condition}</p>
                   </div>
-                ) : null}
-                <div>
-                  <p className={styles.weatherLocation}>{widget.location}</p>
-                  <p className={styles.weatherCondition}>{widget.condition}</p>
                 </div>
-                <strong className={styles.weatherTemp}>{widget.temperature}</strong>
+                <div className={styles.weatherMetric}>
+                  <strong className={styles.weatherTemp}>{widget.temperature}</strong>
+                </div>
               </div>
-              {(widget.view ?? "summary") !== "compact" ? (
-                <div className={styles.weatherRange}>
-                  <span>H {widget.high}</span>
-                  <span>L {widget.low}</span>
+              {(widget.view ?? "summary") !== "compact" && stackedVariant?.size !== "compact" ? (
+                <div className={styles.weatherMetaRow}>
+                  <div className={styles.weatherRange}>
+                    <span>H {widget.high}</span>
+                    <span>L {widget.low}</span>
+                  </div>
+                  <p className={styles.weatherNote}>{widget.note}</p>
                 </div>
               ) : null}
-              {(widget.view ?? "summary") !== "compact" ? <p className={styles.weatherNote}>{widget.note}</p> : null}
             </div>
           ) : null}
         </div>
@@ -2130,24 +2745,12 @@ export function PersonalMemoBoard() {
       </article>
     );
   };
-  const stackedNoteWidgets = isStackedLayout ? widgets.filter((widget): widget is NoteWidget => widget.type === "note") : [];
-  const stackedUtilityWidgets = isStackedLayout
-    ? widgets.filter((widget): widget is ClockWidget | WeatherWidget => widget.type === "clock" || widget.type === "weather")
+  const stackedGridWidgets = isStackedLayout
+    ? stackedGridOrder
+        .map((widgetId) => widgets.find((widget) => widget.id === widgetId) ?? null)
+        .filter((widget): widget is Widget => widget !== null && widget.type !== "link")
     : [];
-  const stackedMarkdownWidgets = isStackedLayout ? widgets.filter((widget): widget is MarkdownWidget => widget.type === "markdown") : [];
-  const stackedLinkGroupWidgets = isStackedLayout ? widgets.filter((widget): widget is LinkGroupWidget => widget.type === "linkGroup") : [];
   const stackedLinkWidgets = isStackedLayout ? widgets.filter((widget): widget is LinkWidget => widget.type === "link") : [];
-  const stackedFallbackWidgets = isStackedLayout
-    ? widgets.filter(
-        (widget) =>
-          widget.type !== "note" &&
-          widget.type !== "clock" &&
-          widget.type !== "weather" &&
-          widget.type !== "markdown" &&
-          widget.type !== "linkGroup" &&
-          widget.type !== "link",
-      )
-    : [];
 
   return (
     <main className={`${styles.page} ${themeClassName(theme)}`}>
@@ -2161,6 +2764,20 @@ export function PersonalMemoBoard() {
         </div>
 
         <div className={styles.themeDock}>
+          {isStackedLayout ? (
+            <button
+              aria-pressed={stackedEditMode}
+              className={stackedEditMode ? styles.themeButtonActive : styles.themeButton}
+              onClick={() => {
+                setStackedEditMode((currentValue) => !currentValue);
+                setStackedDragWidgetId(null);
+              }}
+              type="button"
+            >
+              <Icon className={styles.controlIcon} name="sliders" />
+              <span className={styles.themeButtonLabel}>Edit</span>
+            </button>
+          ) : null}
           <button
             aria-expanded={openPanel === "theme"}
             aria-label="Open theme chooser"
@@ -2218,6 +2835,12 @@ export function PersonalMemoBoard() {
       <section className={styles.boardFrame}>
         <div
           className={`${styles.board} ${isStackedLayout ? styles.boardStacked : ""}`}
+          onPointerDown={(event) => {
+            if (isStackedLayout && stackedEditMode && event.target === event.currentTarget) {
+              setStackedEditMode(false);
+              setStackedDragWidgetId(null);
+            }
+          }}
           ref={boardRef}
           style={{
             minHeight: isStackedLayout ? undefined : `max(${Math.round(boardHeight)}px, 100dvh)`,
@@ -2248,43 +2871,11 @@ export function PersonalMemoBoard() {
 
           {isStackedLayout ? (
             <>
-              {stackedNoteWidgets.length > 0 ? (
-                <div className={styles.stackedHeroSection}>
-                  {stackedNoteWidgets.map((widget, index) => renderWidget(widget, index === 0 ? styles.stackedHeroWidget : undefined))}
-                </div>
-              ) : null}
-
-              {stackedUtilityWidgets.length > 0 ? (
-                <div className={styles.stackedUtilityRow}>
-                  {stackedUtilityWidgets.map((widget) => (
-                    <div className={styles.stackedUtilityItem} key={widget.id}>
-                      {renderWidget(widget, styles.stackedUtilityWidget)}
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-
-              {stackedMarkdownWidgets.length > 0 ? (
-                <div className={styles.stackedSection}>
-                  {stackedMarkdownWidgets.map((widget) => renderWidget(widget))}
-                </div>
-              ) : null}
-
-              {stackedLinkGroupWidgets.length > 0 ? (
-                <div className={styles.stackedSection}>
-                  {stackedLinkGroupWidgets.map((widget) => renderWidget(widget, styles.stackedInventoryWidget))}
-                </div>
-              ) : null}
+              {stackedGridWidgets.map((widget) => renderWidget(widget))}
 
               {stackedLinkWidgets.length > 0 ? (
                 <div className={styles.stackedCompactRail}>
                   {stackedLinkWidgets.map((widget) => renderWidget(widget))}
-                </div>
-              ) : null}
-
-              {stackedFallbackWidgets.length > 0 ? (
-                <div className={styles.stackedSection}>
-                  {stackedFallbackWidgets.map((widget) => renderWidget(widget))}
                 </div>
               ) : null}
             </>
@@ -2625,6 +3216,31 @@ export function PersonalMemoBoard() {
                     {view}
                   </button>
                 ))}
+              </div>
+            </div>
+          ) : null}
+
+          {isStackedLayout && activeSettingsWidget.type !== "link" ? (
+            <div className={styles.settingsSection}>
+              <p className={styles.settingsLabel}>Size</p>
+              <div className={styles.viewButtonGroup}>
+                {STACKED_SPAN_PRESETS.map((preset) => {
+                  const currentPlacement = resolvedStackedGrid.placements[activeSettingsWidget.id] ?? null;
+                  const isActive =
+                    currentPlacement?.colSpan === preset.colSpan &&
+                    currentPlacement?.rowSpan === preset.rowSpan;
+
+                  return (
+                    <button
+                      className={isActive ? styles.viewButtonActive : styles.viewButton}
+                      key={preset.label}
+                      onClick={() => setStackedWidgetSpan(activeSettingsWidget.id, preset.colSpan, preset.rowSpan)}
+                      type="button"
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           ) : null}

@@ -220,6 +220,9 @@
 .themeDock {
   position: relative;
   z-index: 9;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
   pointer-events: auto;
 }
 
@@ -239,10 +242,9 @@
 }
 
 .headerTitleRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  align-items: baseline;
+  display: grid;
+  gap: 0.22rem;
+  align-content: start;
   margin-top: 0;
   min-width: 0;
 }
@@ -264,6 +266,7 @@
   color: var(--muted-text);
   font-size: 0.86rem;
   font-weight: 700;
+  line-height: 1.2;
 }
 
 .themeCardEyebrow {
@@ -540,9 +543,11 @@
 }
 
 .boardStacked {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 7.25rem;
   gap: 1rem;
+  align-items: stretch;
 }
 
 .stackedHeroSection,
@@ -751,6 +756,42 @@
     transform 140ms ease;
 }
 
+.boardStacked .widget {
+  position: relative;
+  left: auto !important;
+  top: auto !important;
+  width: auto !important;
+  height: auto !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  transition:
+    background 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms ease;
+  will-change: transform;
+}
+
+.stackedVariantCompact .widgetBody {
+  padding: 2.25rem 0.7rem 0.75rem;
+}
+
+.stackedVariantLarge .widgetBody {
+  padding: 2.95rem 1.1rem 1.15rem;
+}
+
+.stackedVariantCompact .mobileInventoryGrid {
+  grid-template-columns: 1fr;
+}
+
+.stackedVariantMedium .mobileInventoryGrid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.stackedVariantLarge .mobileInventoryGrid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .widgetActive {
   z-index: 24;
   box-shadow:
@@ -828,6 +869,16 @@
   background: rgba(255, 255, 255, 0.2);
 }
 
+.widgetHeaderBare {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.45rem;
+  z-index: 3;
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+}
+
 .widgetHeaderCompact {
   padding-bottom: 0.35rem;
 }
@@ -891,6 +942,17 @@
   font-size: 0.8rem;
 }
 
+.stackedVariantCompact .iconButton,
+.stackedVariantCompact .iconButtonActive {
+  width: 1.45rem;
+  height: 1.45rem;
+}
+
+.stackedVariantCompact .iconSvg {
+  width: 0.72rem;
+  height: 0.72rem;
+}
+
 .iconButtonActive {
   background: var(--accent-strong);
   color: var(--surface-solid);
@@ -899,6 +961,50 @@
 .miniIconButton {
   width: 1.9rem;
   height: 1.9rem;
+}
+
+.widgetDragging {
+  opacity: 0.52;
+  animation: none;
+}
+
+.widgetEditableMode {
+  animation: widgetFloat var(--widget-bob-duration, 1.24s) ease-in-out infinite alternate;
+  animation-delay: var(--widget-bob-delay, 0s);
+}
+
+.widgetHeaderEditable {
+  cursor: grab;
+}
+
+.widgetHeaderEditable:active {
+  cursor: grabbing;
+}
+
+.widgetDropTargetActive {
+  box-shadow:
+    0 18px 42px rgba(45, 38, 32, 0.12),
+    0 0 0 2px color-mix(in srgb, var(--accent-strong) 36%, transparent);
+}
+
+@keyframes widgetJiggle {
+  0% {
+    transform: rotate(-0.45deg);
+  }
+
+  100% {
+    transform: rotate(0.45deg);
+  }
+}
+
+@keyframes widgetFloat {
+  0% {
+    transform: translateY(calc(var(--widget-bob-offset, 4px) * -1));
+  }
+
+  100% {
+    transform: translateY(var(--widget-bob-offset, 4px));
+  }
 }
 
 .iconSvg {
@@ -953,7 +1059,7 @@
   display: flex;
   min-height: 0;
   flex: 1;
-  padding: 0.95rem 1.05rem 1.1rem;
+  padding: 2.8rem 1.05rem 1.1rem;
 }
 
 .noteBody,
@@ -967,6 +1073,16 @@
 
 .noteBody {
   position: relative;
+}
+
+.noteBodyCompact .noteChecklist {
+  gap: 0.55rem;
+  font-size: 0.82rem;
+}
+
+.noteBodyLarge .noteChecklist {
+  gap: 1rem;
+  font-size: 1rem;
 }
 
 .noteTextarea {
@@ -996,6 +1112,7 @@
   color: var(--page-text);
   font-size: 0.95rem;
   line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
 .noteCheckRow {
@@ -1392,6 +1509,27 @@
   white-space: nowrap;
 }
 
+.stackedInventoryHint {
+  margin: 0;
+  color: var(--muted-text);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.stackedVariantCompact .mobileInventoryLink {
+  gap: 0.22rem;
+  padding: 0.4rem 0.2rem;
+}
+
+.stackedVariantCompact .linkMarkLarge {
+  width: 1.95rem;
+  height: 1.95rem;
+}
+
+.stackedVariantCompact .mobileInventoryLink span:last-child {
+  font-size: 0.66rem;
+}
+
 .linkInventoryHeader {
   display: flex;
   align-items: flex-start;
@@ -1728,6 +1866,14 @@
   width: 100%;
 }
 
+.markdownWidgetCompact .markdownPreview {
+  font-size: 0.86rem;
+}
+
+.markdownWidgetLarge .markdownPreview {
+  padding-top: 0.5rem;
+}
+
 .markdownTextarea {
   position: absolute;
   inset: 0;
@@ -1748,6 +1894,7 @@
   padding: 0.35rem 0.05rem 0;
   background: transparent;
   box-shadow: none;
+  overflow-wrap: anywhere;
 }
 
 .markdownTextarea:focus {
@@ -1797,6 +1944,47 @@
   align-items: center;
   gap: 0.75rem;
   text-align: left;
+}
+
+.stackedVariantCompact .clockCardCompact {
+  grid-template-columns: 1fr;
+  justify-items: start;
+  gap: 0.24rem;
+}
+
+.stackedVariantCompact .clockCardCompact .analogClock {
+  display: none;
+}
+
+.stackedVariantCompact .clockTime {
+  font-size: clamp(1.15rem, 9cqw, 1.7rem);
+}
+
+.stackedVariantCompact .clockLocation {
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+}
+
+.clockCardWide {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.clockCardTall {
+  grid-template-columns: 1fr;
+  justify-items: center;
+  text-align: center;
+  row-gap: 0.55rem;
+}
+
+.clockCardTall .analogClock,
+.clockCardTall .digitalClock,
+.clockCardTall .clockDate {
+  grid-column: 1;
+  justify-self: center;
+}
+
+.clockCardTall .digitalClock {
+  justify-items: center;
 }
 
 .clockCardDigital {
@@ -1907,6 +2095,7 @@
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
   line-height: 1;
+  overflow-wrap: anywhere;
 }
 
 .clockDate {
@@ -1923,19 +2112,33 @@
   line-height: 1.5;
 }
 
-.weatherHeader {
+.weatherTopline {
   display: grid;
-  grid-template-columns: clamp(3.2rem, 22cqw, 4.4rem) minmax(0, 1fr) max-content;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  gap: clamp(0.7rem, 4cqw, 1.1rem);
+  align-items: center;
+  min-width: 0;
+}
+
+.weatherIdentity {
+  display: grid;
+  grid-template-columns: clamp(3.2rem, 22cqw, 4.4rem) minmax(0, 1fr);
   gap: clamp(0.55rem, 3.2cqw, 0.9rem);
   align-items: center;
   min-width: 0;
 }
 
-.weatherHeader > div {
+.weatherCopy {
   display: grid;
   gap: 0.18rem;
   min-width: 0;
+}
+
+.weatherMetric {
+  display: grid;
+  justify-items: end;
   align-content: center;
+  min-width: 0;
 }
 
 .weatherIcon {
@@ -1972,6 +2175,7 @@
 .weatherCondition {
   margin-top: 0.18rem;
   color: var(--muted-text);
+  overflow-wrap: anywhere;
 }
 
 .weatherTemp {
@@ -1983,11 +2187,16 @@
   line-height: 1;
 }
 
+.weatherMetaRow {
+  display: grid;
+  gap: 0.7rem;
+  align-content: start;
+}
+
 .weatherRange {
   display: flex;
   flex-wrap: wrap;
   gap: 0.8rem;
-  margin-top: 0.9rem;
   color: var(--muted-text);
 }
 
@@ -2000,7 +2209,6 @@
 }
 
 .weatherNote {
-  margin-top: 0.9rem;
   line-height: 1.5;
   color: var(--muted-text);
 }
@@ -2010,19 +2218,51 @@
   overflow: hidden;
   display: grid;
   align-content: start;
-  gap: 0.9rem;
+  gap: 0.85rem;
 }
 
 .weatherCardCompact {
   justify-content: center;
 }
 
-.weatherCardCompact .weatherHeader {
+.weatherCardCompactVariant {
+  justify-content: center;
+}
+
+.stackedVariantCompact .weatherCondition {
+  display: none;
+}
+
+.stackedVariantCompact .weatherTemp {
+  font-size: clamp(1.12rem, 8cqw, 1.62rem);
+}
+
+.stackedVariantCompact .weatherLocation {
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+}
+
+.weatherCardCompact .weatherTopline {
+  grid-template-columns: minmax(0, 1fr) max-content;
   gap: 0.55rem;
 }
 
 .weatherCardDetail {
   gap: 0.65rem;
+}
+
+.weatherCardWide .weatherTopline {
+  grid-template-columns: minmax(0, 1fr) max-content;
+}
+
+.weatherCardTall .weatherTopline {
+  grid-template-columns: 1fr;
+  justify-items: start;
+  gap: 0.55rem;
+}
+
+.weatherCardTall .weatherMetric {
+  justify-items: start;
 }
 
 @container (max-width: 21rem) {
@@ -2048,26 +2288,17 @@
 }
 
 @container (max-width: 19rem) {
-  .weatherHeader {
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-areas:
-      "icon meta"
-      "temp temp";
+  .weatherTopline {
+    grid-template-columns: 1fr;
     gap: 0.65rem;
   }
 
-  .weatherIcon {
-    grid-area: icon;
-  }
-
-  .weatherHeader > div {
-    grid-area: meta;
+  .weatherIdentity {
+    grid-template-columns: auto minmax(0, 1fr);
   }
 
   .weatherTemp {
-    grid-area: temp;
     justify-self: start;
-    margin-top: 0.2rem;
   }
 }
 
@@ -2131,17 +2362,6 @@
     padding: 5.8rem 1rem 6rem;
   }
 
-  .boardStacked .widget {
-    position: relative;
-    left: auto !important;
-    top: auto !important;
-    width: min(100%, calc(100vw - 2rem)) !important;
-    height: auto !important;
-    margin-right: auto;
-    margin-left: auto;
-    min-height: 16rem;
-  }
-
   .boardStacked .linkWidget,
   .boardStacked .linkGroupWidget {
     width: 5.2rem !important;
@@ -2152,11 +2372,6 @@
   }
 
   .stackedCompactRail .linkWidget {
-    margin-left: 0;
-  }
-
-  .stackedUtilityItem .widget {
-    width: 100% !important;
     margin-left: 0;
   }
 
@@ -2183,9 +2398,6 @@
     transform: translateY(0);
   }
 
-  .boardStacked .markdownWidget {
-    grid-template-columns: 1fr;
-  }
 }
 
 @media (max-width: 760px) {
@@ -2222,10 +2434,6 @@
     grid-template-columns: 1fr;
   }
 
-  .headerTitleRow {
-    display: block;
-  }
-
   .headerTitle {
     max-width: calc(100vw - 7.4rem);
     font-size: 1.45rem;
@@ -2233,7 +2441,7 @@
   }
 
   .headerSubtitle {
-    margin-top: 0.3rem;
+    margin-top: 0;
   }
 
   .noteTonePopover {
@@ -2257,10 +2465,6 @@
     max-height: min(30rem, calc(100dvh - 2rem));
   }
 
-  .boardStacked .linksGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .mobileInventoryGrid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -2278,27 +2482,521 @@
     padding-top: 6.6rem;
   }
 
-  .stackedHeroWidget {
-    min-height: 15rem;
-  }
-
-  .stackedCompactRail {
-    gap: 0.6rem;
-  }
 }
 
 @media (max-width: 560px) {
-  .boardStacked .weatherHeader {
-    grid-template-columns: auto minmax(0, 1fr);
+  .boardStacked .weatherTopline {
+    grid-template-columns: minmax(0, 1fr) max-content;
+    align-items: start;
+    gap: 0.6rem;
+  }
+
+  .boardStacked .weatherIdentity {
+    grid-template-columns: 2.85rem minmax(0, 1fr);
+    gap: 0.5rem;
+    align-items: start;
+  }
+
+  .boardStacked .weatherIcon {
+    width: 2.85rem;
+    height: 2.55rem;
+  }
+
+  .boardStacked .weatherCopy {
+    gap: 0.1rem;
   }
 
   .boardStacked .weatherTemp {
-    grid-column: 1 / -1;
-    margin-top: 0.85rem;
-    font-size: 2.15rem;
+    justify-self: end;
+    align-self: start;
+    margin-top: 0.08rem;
+    font-size: 2rem;
+  }
+
+  .boardStacked .weatherRange {
+    gap: 0.5rem;
+  }
+
+  .boardStacked .weatherRange span {
+    padding: 0.36rem 0.6rem;
+  }
+
+  .boardStacked .weatherNote {
+    line-height: 1.4;
   }
 
   .stackedUtilityRow {
     grid-template-columns: 1fr;
   }
+}
+
+/* Span-native widget system. Keep this block last so exact span layouts win over legacy responsive tweaks. */
+.widget {
+  isolation: isolate;
+}
+
+.widget::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.5), transparent 38%),
+    radial-gradient(circle at 12% 8%, color-mix(in srgb, var(--accent-soft) 58%, transparent), transparent 34%);
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.boardStacked .widget {
+  container-type: inline-size;
+  border-radius: 1.25rem;
+}
+
+.widgetBody {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.boardStacked .widgetBody {
+  padding: 2.55rem 0.95rem 0.95rem;
+}
+
+.stackedVariantCompact .widgetBody,
+.stackedSpan1x1 .widgetBody,
+.stackedSpan1x2 .widgetBody,
+.stackedSpan2x1 .widgetBody {
+  padding: 2.12rem 0.62rem 0.62rem;
+}
+
+.stackedVariantLarge .widgetBody,
+.stackedSpan2x3 .widgetBody,
+.stackedSpan3x2 .widgetBody,
+.stackedSpan3x3 .widgetBody {
+  padding: 2.72rem 1rem 1rem;
+}
+
+.widgetNote {
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.1)),
+    var(--note-paper);
+}
+
+.widgetMarkdown {
+  background:
+    linear-gradient(155deg, rgba(255, 255, 255, 0.64), rgba(255, 255, 255, 0.18)),
+    color-mix(in srgb, var(--surface-solid) 86%, var(--accent-soft));
+}
+
+.widgetClockShell {
+  background:
+    radial-gradient(circle at 16% 22%, rgba(255, 255, 255, 0.74), transparent 24%),
+    linear-gradient(145deg, rgba(255, 255, 255, 0.78), rgba(255, 245, 232, 0.48));
+}
+
+.widgetWeatherShell {
+  background:
+    radial-gradient(circle at 18% 18%, rgba(255, 199, 80, 0.36), transparent 24%),
+    linear-gradient(145deg, rgba(255, 250, 238, 0.82), rgba(221, 237, 244, 0.58));
+}
+
+.widgetLinkGroupExpanded {
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.9), rgba(255, 248, 238, 0.68)),
+    color-mix(in srgb, var(--surface-solid) 90%, var(--accent-soft));
+}
+
+.linkCountBadge {
+  display: none;
+}
+
+.noteBody,
+.markdownWidget,
+.clockCard,
+.weatherCard,
+.mobileInventoryBody {
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.noteBody {
+  display: grid;
+}
+
+.noteChecklist {
+  align-content: start;
+  gap: clamp(0.5rem, 5cqw, 0.9rem);
+  min-width: 0;
+  font-size: clamp(0.76rem, 7cqw, 0.96rem);
+  line-height: 1.28;
+}
+
+.noteCheckRow {
+  min-width: 0;
+}
+
+.noteCheckRow span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.stackedVariantCompact .noteChecklist,
+.stackedSpan1x1 .noteChecklist,
+.stackedSpan1x2 .noteChecklist,
+.stackedSpan2x1 .noteChecklist {
+  align-content: center;
+  gap: 0.4rem;
+  font-size: clamp(0.72rem, 8cqw, 0.9rem);
+}
+
+.stackedSpan1x1 .noteBox,
+.stackedSpan1x2 .noteBox,
+.stackedSpan2x1 .noteBox {
+  width: 0.64rem;
+  height: 0.64rem;
+}
+
+.markdownWidget {
+  display: grid;
+  height: 100%;
+}
+
+.markdownPreview {
+  height: auto;
+  max-height: 100%;
+  padding: 0;
+  font-size: clamp(0.78rem, 5.8cqw, 0.96rem);
+  line-height: 1.52;
+}
+
+.markdownPreview h1,
+.markdownPreview h2,
+.markdownPreview h3 {
+  margin-top: 0;
+}
+
+.stackedVariantCompact .markdownPreview,
+.stackedSpan1x1 .markdownPreview,
+.stackedSpan1x2 .markdownPreview,
+.stackedSpan2x1 .markdownPreview {
+  display: grid;
+  align-content: center;
+  overflow: hidden;
+  font-size: clamp(0.72rem, 7.4cqw, 0.86rem);
+  line-height: 1.32;
+}
+
+.clockCard {
+  display: grid;
+  grid-template-columns: minmax(4.9rem, 0.72fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: clamp(0.85rem, 6cqw, 1.65rem);
+  row-gap: 0.55rem;
+  padding: 0;
+  overflow: visible;
+}
+
+.clockCard .analogClock {
+  width: clamp(4.85rem, 34cqw, 8.2rem);
+  height: clamp(4.85rem, 34cqw, 8.2rem);
+}
+
+.clockCard .digitalClock {
+  align-content: center;
+  gap: 0.32rem;
+}
+
+.clockTime {
+  max-width: 100%;
+  font-size: clamp(1.55rem, 13cqw, 3rem);
+  line-height: 0.95;
+  white-space: nowrap;
+}
+
+.clockDate {
+  align-self: end;
+  font-size: clamp(0.66rem, 4.4cqw, 0.78rem);
+}
+
+.clockCardWide {
+  grid-template-columns: minmax(0, 1fr) max-content;
+}
+
+.clockCardWide .analogClock {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.clockCardWide .digitalClock,
+.clockCardWide .clockDate {
+  grid-column: 1;
+}
+
+.clockCardTall,
+.stackedSpan1x2 .clockCard,
+.stackedSpan1x3 .clockCard {
+  grid-template-columns: 1fr;
+  justify-items: center;
+  text-align: center;
+}
+
+.stackedSpan1x2 .clockCard .analogClock,
+.stackedSpan1x3 .clockCard .analogClock {
+  width: clamp(3.8rem, 52cqw, 5.2rem);
+  height: clamp(3.8rem, 52cqw, 5.2rem);
+}
+
+.stackedVariantCompact .clockCard,
+.stackedSpan1x1 .clockCard,
+.stackedSpan2x1 .clockCard {
+  grid-template-columns: 1fr;
+  align-content: center;
+  justify-items: start;
+  gap: 0.26rem;
+  text-align: left;
+}
+
+.stackedVariantCompact .clockCard .analogClock,
+.stackedSpan1x1 .clockCard .analogClock,
+.stackedSpan2x1 .clockCard .analogClock {
+  display: none;
+}
+
+.stackedSpan1x1 .clockLocation,
+.stackedSpan1x2 .clockLocation,
+.stackedSpan2x1 .clockLocation {
+  font-size: 0.58rem;
+  letter-spacing: 0.06em;
+}
+
+.stackedSpan1x1 .clockTime {
+  font-size: clamp(1.05rem, 18cqw, 1.5rem);
+  white-space: normal;
+}
+
+.stackedSpan2x1 .clockTime {
+  font-size: clamp(1.25rem, 13cqw, 1.85rem);
+}
+
+.weatherCard {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: clamp(0.55rem, 4cqw, 0.9rem);
+  align-content: stretch;
+  overflow: visible;
+}
+
+.weatherTopline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: clamp(0.55rem, 4.6cqw, 1.1rem);
+  min-width: 0;
+}
+
+.weatherIdentity {
+  display: grid;
+  grid-template-columns: clamp(2.75rem, 18cqw, 4.15rem) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(0.5rem, 3.6cqw, 0.85rem);
+  min-width: 0;
+}
+
+.weatherIcon {
+  width: clamp(2.75rem, 18cqw, 4.15rem);
+  height: clamp(2.35rem, 16cqw, 3.65rem);
+}
+
+.weatherCopy {
+  gap: 0.08rem;
+}
+
+.weatherLocation {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: clamp(0.62rem, 4.6cqw, 0.78rem);
+}
+
+.weatherCondition {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: clamp(0.72rem, 5.2cqw, 0.92rem);
+  line-height: 1.25;
+}
+
+.weatherTemp {
+  font-size: clamp(1.55rem, 13cqw, 2.55rem);
+  line-height: 0.95;
+}
+
+.weatherMetaRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: end;
+  gap: 0.65rem;
+}
+
+.weatherRange {
+  gap: 0.45rem;
+}
+
+.weatherRange span {
+  padding: 0.36rem 0.58rem;
+  font-size: clamp(0.72rem, 4.8cqw, 0.86rem);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.weatherNote {
+  min-width: 0;
+  font-size: clamp(0.75rem, 4.7cqw, 0.9rem);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.stackedVariantCompact .weatherCard,
+.stackedSpan1x1 .weatherCard,
+.stackedSpan1x2 .weatherCard,
+.stackedSpan2x1 .weatherCard {
+  grid-template-rows: 1fr;
+  align-content: center;
+}
+
+.stackedVariantCompact .weatherTopline,
+.stackedSpan1x1 .weatherTopline,
+.stackedSpan1x2 .weatherTopline,
+.stackedSpan2x1 .weatherTopline {
+  grid-template-columns: 1fr;
+  align-content: center;
+  justify-items: start;
+  gap: 0.28rem;
+}
+
+.stackedVariantCompact .weatherIdentity,
+.stackedSpan1x1 .weatherIdentity,
+.stackedSpan1x2 .weatherIdentity,
+.stackedSpan2x1 .weatherIdentity {
+  grid-template-columns: 1fr;
+  gap: 0.12rem;
+}
+
+.stackedVariantCompact .weatherMetric,
+.stackedSpan1x1 .weatherMetric,
+.stackedSpan1x2 .weatherMetric,
+.stackedSpan2x1 .weatherMetric {
+  justify-items: start;
+}
+
+.stackedVariantCompact .weatherTemp,
+.stackedSpan1x1 .weatherTemp {
+  font-size: clamp(1.25rem, 18cqw, 1.72rem);
+}
+
+.stackedSpan2x1 .weatherTopline {
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: center;
+}
+
+.stackedSpan2x1 .weatherTemp {
+  font-size: clamp(1.4rem, 13cqw, 1.9rem);
+}
+
+.stackedSpan1x2 .weatherTemp {
+  font-size: clamp(1.45rem, 24cqw, 2.1rem);
+}
+
+.weatherCardTall,
+.stackedSpan1x3 .weatherCard {
+  grid-template-rows: auto minmax(0, 1fr);
+  align-content: start;
+}
+
+.weatherCardTall .weatherTopline,
+.stackedSpan1x3 .weatherTopline {
+  grid-template-columns: 1fr;
+  justify-items: start;
+}
+
+.weatherCardTall .weatherMetric,
+.stackedSpan1x3 .weatherMetric {
+  justify-items: start;
+}
+
+.weatherCardWide,
+.stackedSpan3x1 .weatherCard {
+  grid-template-rows: 1fr;
+}
+
+.weatherCardWide .weatherMetaRow,
+.stackedSpan3x1 .weatherMetaRow {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.mobileInventoryBody {
+  display: grid;
+  align-content: stretch;
+  height: 100%;
+  padding: 0;
+}
+
+.mobileInventoryGrid {
+  align-content: center;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(0.42rem, 4cqw, 0.72rem);
+  min-width: 0;
+}
+
+.mobileInventoryLink {
+  min-width: 0;
+  padding: clamp(0.38rem, 3.8cqw, 0.68rem) 0.28rem;
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.mobileInventoryLink .linkMarkLarge {
+  width: clamp(1.9rem, 17cqw, 2.45rem);
+  height: clamp(1.9rem, 17cqw, 2.45rem);
+}
+
+.mobileInventoryLink span:last-child {
+  font-size: clamp(0.64rem, 4.8cqw, 0.78rem);
+  line-height: 1.15;
+}
+
+.stackedVariantCompact .mobileInventoryBody,
+.stackedSpan1x1 .mobileInventoryBody,
+.stackedSpan1x2 .mobileInventoryBody,
+.stackedSpan2x1 .mobileInventoryBody {
+  align-content: center;
+}
+
+.stackedVariantCompact .mobileInventoryGrid,
+.stackedSpan1x1 .mobileInventoryGrid,
+.stackedSpan1x2 .mobileInventoryGrid {
+  grid-template-columns: 1fr;
+  justify-items: start;
+}
+
+.stackedSpan2x1 .mobileInventoryGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.stackedSpan1x1 .mobileInventoryLink,
+.stackedSpan1x2 .mobileInventoryLink {
+  width: 100%;
+  justify-items: start;
+  padding: 0.3rem 0.1rem;
+  background: transparent;
+}
+
+.stackedSpan1x1 .mobileInventoryLink span:last-child,
+.stackedSpan1x2 .mobileInventoryLink span:last-child {
+  display: none;
+}
+
+.stackedSpan3x1 .mobileInventoryGrid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
