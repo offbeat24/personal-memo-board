@@ -196,13 +196,10 @@ const STACKED_GAP_SIZE = 12;
 const STACKED_SPAN_PRESETS: Array<{ label: string; colSpan: GridSpanValue; rowSpan: GridSpanValue }> = [
   { label: "1x1", colSpan: 1, rowSpan: 1 },
   { label: "1x2", colSpan: 1, rowSpan: 2 },
-  { label: "1x3", colSpan: 1, rowSpan: 3 },
   { label: "2x1", colSpan: 2, rowSpan: 1 },
   { label: "2x2", colSpan: 2, rowSpan: 2 },
-  { label: "2x3", colSpan: 2, rowSpan: 3 },
   { label: "3x1", colSpan: 3, rowSpan: 1 },
   { label: "3x2", colSpan: 3, rowSpan: 2 },
-  { label: "3x3", colSpan: 3, rowSpan: 3 },
 ];
 
 const themeOptions: Array<{
@@ -457,6 +454,10 @@ function getDefaultStackedSpan(widget: Widget): Pick<StackedGridPlacement, "colS
   }
 }
 
+function clampStackedRowSpan(rowSpan: GridSpanValue): GridSpanValue {
+  return Math.min(rowSpan, 2) as GridSpanValue;
+}
+
 function createEmptyStackedGridState(): StackedGridState {
   return {
     version: 1,
@@ -672,8 +673,10 @@ function packStackedGridPlacements(
     }
 
     const defaultSpan = getDefaultStackedSpan(widget);
-    const colSpan = widget.type === "linkGroup" ? defaultSpan.colSpan : sourcePlacements?.[widgetId]?.colSpan ?? defaultSpan.colSpan;
-    const rowSpan = widget.type === "linkGroup" ? defaultSpan.rowSpan : sourcePlacements?.[widgetId]?.rowSpan ?? defaultSpan.rowSpan;
+    const storedSpan = sourcePlacements?.[widgetId];
+    const colSpan = widget.type === "linkGroup" ? defaultSpan.colSpan : storedSpan?.colSpan ?? defaultSpan.colSpan;
+    const rowSpan =
+      widget.type === "linkGroup" ? defaultSpan.rowSpan : clampStackedRowSpan(storedSpan?.rowSpan ?? defaultSpan.rowSpan);
     let rowStart = 1;
     let found = false;
 
@@ -1513,11 +1516,13 @@ export function PersonalMemoBoard() {
   const [stackedDragWidgetId, setStackedDragWidgetId] = useState<string | null>(null);
   const [settingsPopoverPlacement, setSettingsPopoverPlacement] = useState<PopoverPlacement | null>(null);
   const [openInventoryWidgetId, setOpenInventoryWidgetId] = useState<string | null>(null);
+  const [openContentModalWidgetId, setOpenContentModalWidgetId] = useState<string | null>(null);
   const [inventoryDrag, setInventoryDrag] = useState<InventoryDragState | null>(null);
   const [collectingLinkIds, setCollectingLinkIds] = useState<string[]>([]);
   const [placingWidgetType, setPlacingWidgetType] = useState<Widget["type"] | null>(null);
   const [placementPoint, setPlacementPoint] = useState<PlacementPoint | null>(null);
   const activeInventoryWidget = widgets.find((widget): widget is LinkGroupWidget => widget.id === openInventoryWidgetId && widget.type === "linkGroup") ?? null;
+  const activeContentModalWidget = widgets.find((widget): widget is NoteWidget => widget.id === openContentModalWidgetId && widget.type === "note") ?? null;
   const primaryInventoryWidget = activeInventoryWidget ?? widgets.find((widget): widget is LinkGroupWidget => widget.type === "linkGroup") ?? null;
 
   useEffect(() => {
@@ -1912,6 +1917,7 @@ export function PersonalMemoBoard() {
         setActiveSettingsWidgetId(null);
         setStackedEditMode(false);
         setStackedDragWidgetId(null);
+        setOpenContentModalWidgetId(null);
       }
     };
 
@@ -1993,7 +1999,7 @@ export function PersonalMemoBoard() {
     setStackedGrid((currentGrid) =>
       resizeStackedGridWidget(widgetsRef.current, currentGrid, widgetId, {
         colSpan,
-        rowSpan,
+        rowSpan: clampStackedRowSpan(rowSpan),
       }),
     );
   }
@@ -2470,7 +2476,10 @@ export function PersonalMemoBoard() {
             <button
               className={styles.linkGroupBody}
               data-settings-trigger="true"
-              onClick={() => setOpenInventoryWidgetId((currentWidgetId) => (currentWidgetId === widget.id ? null : widget.id))}
+              onClick={() => {
+                setOpenContentModalWidgetId(null);
+                setOpenInventoryWidgetId((currentWidgetId) => (currentWidgetId === widget.id ? null : widget.id));
+              }}
               type="button"
             >
               <span className={styles.clipMark} aria-hidden="true">
@@ -2625,9 +2634,17 @@ export function PersonalMemoBoard() {
                 value={widget.body}
               />
               {isMicroSpan ? (
-                <p className={styles.noteMicroText} aria-hidden="true">
-                  {widget.body.split("\n").find(Boolean)}
-                </p>
+                <button
+                  aria-label={`${widget.title} 전체 보기`}
+                  className={styles.noteMicroButton}
+                  onClick={() => {
+                    setOpenInventoryWidgetId(null);
+                    setOpenContentModalWidgetId(widget.id);
+                  }}
+                  type="button"
+                >
+                  <span className={styles.noteMicroText}>{widget.body.split("\n").find(Boolean)}</span>
+                </button>
               ) : (
                 <div className={styles.noteChecklist} aria-hidden="true">
                   {widget.body
@@ -2685,12 +2702,7 @@ export function PersonalMemoBoard() {
 
           {widget.type === "clock" ? (
             (() => {
-              const clockView =
-                stackedVariant?.size === "compact"
-                  ? "digital"
-                  : stackedVariant?.size === "large"
-                    ? "analog"
-                    : widget.view ?? "analog";
+              const clockView = stackedContentTier !== "detail" ? "digital" : widget.view ?? "analog";
               const widgetClock = formatClock(displayNow, widget.timezone);
               const hourAngle = isClockLive ? ((widgetClock.hour % 12) + widgetClock.minute / 60) * 30 : 0;
               const minuteAngle = isClockLive ? widgetClock.minute * 6 : 0;
@@ -2722,7 +2734,7 @@ export function PersonalMemoBoard() {
                     </div>
                   ) : null}
                   <div className={styles.digitalClock}>
-                    {stackedContentTier !== "glance" ? <p className={styles.clockLocation}>{getClockZoneLabel(widget)}</p> : null}
+                    {stackedContentTier === "mini" || stackedContentTier === "detail" ? <p className={styles.clockLocation}>{getClockZoneLabel(widget)}</p> : null}
                     <strong className={styles.clockTime}>{widgetClock.time}</strong>
                     {stackedContentTier === "detail" && clockView !== "compact" ? <p className={styles.clockCaption}>{widget.caption}</p> : null}
                   </div>
@@ -3003,6 +3015,39 @@ export function PersonalMemoBoard() {
                 onPointerDown={(event) => beginInventoryResize(activeInventoryWidget, event)}
                 type="button"
               />
+            </section>
+          ) : null}
+
+          {activeContentModalWidget ? (
+            <section className={`${styles.linkInventoryPanel} ${styles.contentModalPanel}`}>
+              <header className={styles.linkInventoryHeader}>
+                <div>
+                  <p className={styles.settingsEyebrow}>Todo details</p>
+                  <h2>{activeContentModalWidget.title}</h2>
+                </div>
+                <div className={styles.inventoryActions}>
+                  <button
+                    aria-label="Close todo details"
+                    className={styles.miniIconButton}
+                    onClick={() => setOpenContentModalWidgetId(null)}
+                    type="button"
+                  >
+                    <Icon className={styles.iconSvg} name="check" />
+                  </button>
+                </div>
+              </header>
+
+              <div className={styles.contentModalList}>
+                {activeContentModalWidget.body
+                  .split("\n")
+                  .filter(Boolean)
+                  .map((line, index) => (
+                    <div className={styles.contentModalRow} key={`${line}-${index}`}>
+                      <span className={styles.noteBox} />
+                      <span>{line}</span>
+                    </div>
+                  ))}
+              </div>
             </section>
           ) : null}
 
