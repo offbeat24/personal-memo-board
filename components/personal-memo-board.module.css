@@ -879,48 +879,6 @@
   background: transparent;
 }
 
-.desktopDragHandle {
-  position: absolute;
-  top: 0.55rem;
-  left: 0.55rem;
-  z-index: 4;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  border: 0;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--surface-solid) 72%, transparent);
-  color: color-mix(in srgb, var(--page-text) 64%, transparent);
-  cursor: grab;
-  opacity: 0.58;
-  box-shadow:
-    0 0.45rem 1rem rgba(47, 39, 31, 0.08),
-    inset 0 0 0 1px rgba(58, 47, 38, 0.07);
-  transition:
-    background 140ms ease,
-    color 140ms ease,
-    opacity 140ms ease,
-    transform 140ms ease;
-}
-
-.desktopDragHandle:hover {
-  background: color-mix(in srgb, var(--surface-solid) 92%, transparent);
-  color: var(--page-text);
-  opacity: 1;
-  transform: translateY(-1px);
-}
-
-.desktopDragHandle:active {
-  cursor: grabbing;
-  transform: translateY(0);
-}
-
-.boardStacked .desktopDragHandle {
-  display: none;
-}
-
 .widgetHeaderCompact {
   padding-bottom: 0.35rem;
 }
@@ -1939,6 +1897,14 @@
   overflow-wrap: anywhere;
 }
 
+.widgetMarkdown:not(.stackedTierGlance):not(.stackedTierMini):not(.stackedTierSummary):not(.stackedTierDetail) .widgetBody {
+  padding-top: 1.25rem;
+}
+
+.widgetMarkdown:not(.stackedTierGlance):not(.stackedTierMini):not(.stackedTierSummary):not(.stackedTierDetail) .markdownPreview {
+  padding-top: 0.05rem;
+}
+
 .markdownTextarea:focus {
   opacity: 1;
   background: var(--surface-solid);
@@ -1982,10 +1948,16 @@
 
 .clockCardCompact {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: minmax(3.6rem, auto) minmax(0, 1fr);
   align-items: center;
-  gap: 0.75rem;
+  gap: clamp(0.45rem, 3cqw, 0.75rem);
+  overflow: hidden;
   text-align: left;
+}
+
+.clockCardCompact .digitalClock {
+  min-width: 0;
+  overflow: hidden;
 }
 
 .stackedVariantCompact .clockCardCompact {
@@ -2044,8 +2016,16 @@
 }
 
 .clockCardCompact .analogClock {
-  width: 5.4rem;
-  height: 5.4rem;
+  width: clamp(3.9rem, 25cqw, 5.4rem);
+  height: clamp(3.9rem, 25cqw, 5.4rem);
+}
+
+.clockCardCompact .clockTime {
+  min-width: 0;
+  max-width: 100%;
+  font-size: clamp(1.22rem, 9.2cqw, 2.15rem);
+  letter-spacing: -0.045em;
+  overflow-wrap: normal;
 }
 
 .clockCardCompact .clockTick {
@@ -2308,38 +2288,38 @@
 }
 
 @container (max-width: 21rem) {
-  .clockCard:not(.clockCardCompact):not(.clockCardDigital) {
+  .boardStacked .clockCard:not(.clockCardCompact):not(.clockCardDigital) {
     grid-template-columns: 1fr;
     justify-items: center;
     text-align: center;
     row-gap: 0.55rem;
   }
 
-  .clockCard:not(.clockCardCompact):not(.clockCardDigital) .analogClock,
-  .clockCard:not(.clockCardCompact):not(.clockCardDigital) .digitalClock,
-  .clockCard:not(.clockCardCompact):not(.clockCardDigital) .clockDate {
+  .boardStacked .clockCard:not(.clockCardCompact):not(.clockCardDigital) .analogClock,
+  .boardStacked .clockCard:not(.clockCardCompact):not(.clockCardDigital) .digitalClock,
+  .boardStacked .clockCard:not(.clockCardCompact):not(.clockCardDigital) .clockDate {
     grid-column: 1;
     grid-row: auto;
     justify-self: center;
   }
 
-  .clockCard:not(.clockCardCompact):not(.clockCardDigital) .digitalClock {
+  .boardStacked .clockCard:not(.clockCardCompact):not(.clockCardDigital) .digitalClock {
     justify-items: center;
     text-align: center;
   }
 }
 
 @container (max-width: 19rem) {
-  .weatherTopline {
+  .boardStacked .weatherTopline {
     grid-template-columns: 1fr;
     gap: 0.65rem;
   }
 
-  .weatherIdentity {
+  .boardStacked .weatherIdentity {
     grid-template-columns: auto minmax(0, 1fr);
   }
 
-  .weatherTemp {
+  .boardStacked .weatherTemp {
     justify-self: start;
   }
 }
@@ -2348,8 +2328,9 @@
   position: absolute;
   right: 0.5rem;
   bottom: 0.5rem;
-  width: 1.05rem;
-  height: 1.05rem;
+  z-index: 5;
+  width: 1.35rem;
+  height: 1.35rem;
   border: 0;
   border-radius: 0.36rem;
   background:
@@ -2357,10 +2338,17 @@
     radial-gradient(circle at 46% 70%, color-mix(in srgb, var(--page-text) 28%, transparent) 0 1.5px, transparent 2px),
     radial-gradient(circle at 70% 46%, color-mix(in srgb, var(--page-text) 28%, transparent) 0 1.5px, transparent 2px);
   cursor: nwse-resize;
-  opacity: 0.62;
+  opacity: 0.82;
+  touch-action: none;
   transition:
     background-color 140ms ease,
     opacity 140ms ease;
+}
+
+.resizeHandle::after {
+  content: "";
+  position: absolute;
+  inset: -0.45rem;
 }
 
 .resizeHandle:hover {
@@ -2391,7 +2379,25 @@
   .pageHeader {
     width: calc(100% - 2rem);
     align-items: start;
-    flex-direction: column;
+    flex-direction: row;
+  }
+
+  .headerCopy {
+    width: min(36rem, calc(100vw - 8rem));
+  }
+
+  .themeDock {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
+
+  .themePanel {
+    left: auto;
+    right: 0;
+    top: calc(100% + 0.6rem);
+    width: min(24rem, calc(100vw - 2rem));
+    max-width: min(24rem, calc(100vw - 2rem));
   }
 
   .boardStacked {
@@ -2757,9 +2763,36 @@
   overflow: visible;
 }
 
+.widgetClockShell {
+  container-type: inline-size;
+}
+
 .clockCard .analogClock {
   width: clamp(4.85rem, 34cqw, 8.2rem);
   height: clamp(4.85rem, 34cqw, 8.2rem);
+}
+
+.clockCardCompact {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  justify-items: start;
+  gap: 0.28rem;
+}
+
+.clockCardCompact .analogClock {
+  display: none;
+}
+
+.clockCardCompact .digitalClock {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.clockCardCompact .clockTime {
+  max-width: 100%;
+  font-size: clamp(1.24rem, 9cqw, 1.86rem);
+  letter-spacing: -0.045em;
 }
 
 .clockCard .digitalClock {
@@ -2769,9 +2802,27 @@
 
 .clockTime {
   max-width: 100%;
-  font-size: clamp(1.55rem, 13cqw, 3rem);
+  font-size: clamp(1.25rem, 6.8cqw, 1.95rem);
   line-height: 0.95;
   white-space: nowrap;
+}
+
+.clockCardDigital,
+.clockCardCompact {
+  overflow: hidden;
+}
+
+.clockCardDigital .digitalClock,
+.clockCardCompact .digitalClock {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.clockCardDigital .clockTime,
+.clockCardCompact .clockTime {
+  font-size: clamp(1.18rem, 8.5cqw, 1.82rem);
+  letter-spacing: -0.045em;
 }
 
 .clockDate {
@@ -3073,7 +3124,6 @@
 }
 
 /* Interaction and overflow refinements. */
-.desktopDragHandle,
 .iconButton,
 .iconButtonActive,
 .miniIconButton,
@@ -3091,7 +3141,6 @@
     inset 0 0 0 1px rgba(58, 47, 38, 0.07);
 }
 
-.desktopDragHandle .iconSvg,
 .iconButton .iconSvg,
 .iconButtonActive .iconSvg,
 .miniIconButton .iconSvg,
@@ -3106,8 +3155,7 @@
 }
 
 .stackedVariantCompact .iconButton,
-.stackedVariantCompact .iconButtonActive,
-.stackedVariantCompact .desktopDragHandle {
+.stackedVariantCompact .iconButtonActive {
   width: 1.75rem;
   height: 1.75rem;
   min-width: 1.75rem;
@@ -3456,20 +3504,25 @@
 }
 
 .stackedTierGlance .clockTime {
-  font-size: clamp(1.04rem, 16cqw, 1.36rem);
-  white-space: normal;
+  font-size: clamp(0.98rem, 7.4cqw, 1.28rem);
+  letter-spacing: -0.025em;
+  overflow-wrap: normal;
+  white-space: nowrap;
 }
 
 .stackedTierMini .clockTime {
-  font-size: clamp(1.18rem, 11cqw, 1.7rem);
+  font-size: clamp(1.04rem, 6.8cqw, 1.46rem);
+  letter-spacing: -0.025em;
 }
 
 .stackedTierSummary .clockTime {
-  font-size: clamp(1.55rem, 10cqw, 2.5rem);
+  font-size: clamp(1.18rem, 6.4cqw, 1.62rem);
+  letter-spacing: -0.025em;
 }
 
 .stackedTierDetail .clockTime {
-  font-size: clamp(1.8rem, 9cqw, 3rem);
+  font-size: clamp(1.34rem, 5.8cqw, 1.92rem);
+  letter-spacing: -0.025em;
 }
 
 .stackedSpan3x1 .clockCardDigital {
@@ -3496,7 +3549,7 @@
 }
 
 .stackedSpan3x1 .clockCardDigital .clockTime {
-  font-size: clamp(1.55rem, 9cqw, 2.15rem);
+  font-size: clamp(1.18rem, 5.8cqw, 1.62rem);
 }
 
 .stackedTierGlance .weatherTemp {

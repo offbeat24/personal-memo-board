@@ -140,6 +140,7 @@ type IconName =
   | "trash"
   | "sliders"
   | "edit"
+  | "layout"
   | "settings"
   | "collapse"
   | "clip";
@@ -1341,6 +1342,17 @@ function Icon({ name, className }: { name: IconName; className?: string }) {
     );
   }
 
+  if (name === "layout") {
+    return (
+      <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
+        <path
+          d="M2.4 2.4h4.8v4.8H2.4V2.4Zm1.4 1.4v2h2v-2h-2Zm5 5h4.8v4.8H8.8V8.8Zm1.4 1.4v2h2v-2h-2Zm-7.8-1.4h4.8v4.8H2.4V8.8Zm1.4 1.4v2h2v-2h-2Zm5-7.8h4.8v4.8H8.8V2.4Zm1.4 1.4v2h2v-2h-2Z"
+          fill="currentColor"
+        />
+      </svg>
+    );
+  }
+
   if (name === "collapse") {
     return (
       <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
@@ -2322,6 +2334,7 @@ export function PersonalMemoBoard() {
     const stackedVariant = stackedPlacement ? getStackedVariant(stackedPlacement) : null;
     const stackedSpanClass = stackedPlacement ? styles[`stackedSpan${stackedPlacement.colSpan}x${stackedPlacement.rowSpan}`] : "";
     const stackedContentTier = getStackedContentTier(stackedPlacement);
+    const stackedTierClass = isStackedLayout ? styles[`stackedTier${stackedContentTier[0].toUpperCase()}${stackedContentTier.slice(1)}`] : "";
     const visibleItemCount = getVisibleItemCount(stackedPlacement, stackedContentTier);
     const isMicroSpan = stackedPlacement?.colSpan === 1 && stackedPlacement.rowSpan === 1;
     const isShortSpan = stackedPlacement?.rowSpan === 1;
@@ -2340,7 +2353,7 @@ export function PersonalMemoBoard() {
       stackedEditMode && canReorderInStack ? styles.widgetEditableMode : "",
       stackedVariant ? styles[`stackedVariant${stackedVariant.size[0].toUpperCase()}${stackedVariant.size.slice(1)}`] : "",
       stackedVariant ? styles[`stackedShape${stackedVariant.shape[0].toUpperCase()}${stackedVariant.shape.slice(1)}`] : "",
-      styles[`stackedTier${stackedContentTier[0].toUpperCase()}${stackedContentTier.slice(1)}`],
+      stackedTierClass,
       stackedSpanClass,
       stackedDragWidgetId === widget.id ? styles.widgetDragging : "",
       extraClassName ?? "",
@@ -2366,21 +2379,6 @@ export function PersonalMemoBoard() {
           minWidth: renderedMinimumSize.width,
           minHeight: renderedMinimumSize.height,
         };
-    const renderDesktopMoveHandle = () =>
-      isStackedLayout ? null : (
-        <button
-          aria-label="Move widget"
-          className={styles.desktopDragHandle}
-          onPointerDown={(event) => {
-            event.stopPropagation();
-            beginInteraction(widget, "move", event);
-          }}
-          type="button"
-        >
-          <Icon className={styles.iconSvg} name="sliders" />
-        </button>
-      );
-
     if (widget.type === "link") {
       const faviconUrl = getFaviconUrl(widget.url);
 
@@ -2393,7 +2391,6 @@ export function PersonalMemoBoard() {
           style={widgetStyle}
           title={`${widget.label} · ${getHostLabel(widget.url)}`}
         >
-          {renderDesktopMoveHandle()}
           <a
             aria-label={`Open ${widget.label}`}
             className={styles.singleLinkBody}
@@ -2433,7 +2430,7 @@ export function PersonalMemoBoard() {
               stackedEditMode && canReorderInStack ? styles.widgetEditableMode : "",
               stackedVariant ? styles[`stackedVariant${stackedVariant.size[0].toUpperCase()}${stackedVariant.size.slice(1)}`] : "",
               stackedVariant ? styles[`stackedShape${stackedVariant.shape[0].toUpperCase()}${stackedVariant.shape.slice(1)}`] : "",
-              styles[`stackedTier${stackedContentTier[0].toUpperCase()}${stackedContentTier.slice(1)}`],
+              stackedTierClass,
               stackedSpanClass,
               stackedDragWidgetId === widget.id ? styles.widgetDragging : "",
               extraClassName ?? "",
@@ -2492,7 +2489,6 @@ export function PersonalMemoBoard() {
 
       return (
         <article className={`${widgetClassName} ${styles.linkGroupWidget}`} key={widget.id} style={widgetStyle}>
-          {renderDesktopMoveHandle()}
           <button
             className={styles.linkGroupBody}
             data-settings-trigger="true"
@@ -2557,7 +2553,6 @@ export function PersonalMemoBoard() {
         }}
         style={widgetStyle}
       >
-        {renderDesktopMoveHandle()}
         <header
           className={`${styles.widgetHeader} ${styles.widgetHeaderBare} ${isStackedLayout ? styles.widgetHeaderStatic : ""} ${stackedEditMode && canReorderInStack ? styles.widgetHeaderEditable : ""}`}
           onPointerDown={(event) => {
@@ -2736,7 +2731,7 @@ export function PersonalMemoBoard() {
                   <div className={styles.digitalClock}>
                     {stackedContentTier === "mini" || stackedContentTier === "detail" ? <p className={styles.clockLocation}>{getClockZoneLabel(widget)}</p> : null}
                     <strong className={styles.clockTime}>{widgetClock.time}</strong>
-                    {stackedContentTier === "detail" && clockView !== "compact" ? <p className={styles.clockCaption}>{widget.caption}</p> : null}
+                    {isStackedLayout && stackedContentTier === "detail" && clockView !== "compact" ? <p className={styles.clockCaption}>{widget.caption}</p> : null}
                   </div>
                   {stackedContentTier === "summary" || stackedContentTier === "detail" ? <p className={styles.clockDate}>{widgetClock.date}</p> : null}
                 </div>
@@ -2823,7 +2818,7 @@ export function PersonalMemoBoard() {
               }}
               type="button"
             >
-              <Icon className={styles.controlIcon} name="sliders" />
+              <Icon className={styles.controlIcon} name="layout" />
               <span className={styles.themeButtonLabel}>Edit</span>
             </button>
           ) : null}
