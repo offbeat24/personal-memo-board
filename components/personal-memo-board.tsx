@@ -9,6 +9,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
+import ReactClock from "react-clock";
 import { MiniMarkdown } from "./mini-markdown";
 import styles from "./personal-memo-board.module.css";
 
@@ -182,6 +183,7 @@ type StackedGridState = {
 type StackedVariantSize = "compact" | "medium" | "large";
 type StackedVariantShape = "square" | "wide" | "tall";
 type StackedContentTier = "glance" | "mini" | "summary" | "detail";
+type ClockLayoutMode = "analog" | "analogOnly" | "digital" | "compact";
 
 const STORAGE_KEY = "personal-memo-board/v13";
 const BOARD_BASE_WIDTH = 1360;
@@ -847,6 +849,30 @@ function getVisibleItemCount(placement: Pick<StackedGridPlacement, "colSpan" | "
   }
 
   return 8;
+}
+
+function getClockLayoutMode(
+  selectedView: ClockWidget["view"] | undefined,
+  placement: Pick<StackedGridPlacement, "colSpan" | "rowSpan"> | null,
+  isStackedLayout: boolean,
+): ClockLayoutMode {
+  const view = selectedView ?? "analog";
+
+  if (view !== "analog") {
+    return view;
+  }
+
+  if (isStackedLayout && placement && placement.colSpan === 1) {
+    return "analogOnly";
+  }
+
+  return "analog";
+}
+
+function getAnalogClockDate(baseDate: Date, clock: ReturnType<typeof formatClock>) {
+  const clockDate = new Date(baseDate);
+  clockDate.setHours(clock.hour, clock.minute, clock.second, 0);
+  return clockDate;
 }
 
 function getResizeMinimumSize(widget: Widget, scale: number) {
@@ -2638,7 +2664,9 @@ export function PersonalMemoBoard() {
                   }}
                   type="button"
                 >
-                  <span className={styles.noteMicroText}>{widget.body.split("\n").find(Boolean)}</span>
+                  <span className={styles.noteMicroKicker}>{headerDate}</span>
+                  <span className={styles.noteMicroTitle}>ToDo 리스트</span>
+                  <span className={styles.noteMicroHint}>탭해서 확인</span>
                 </button>
               ) : (
                 <div className={styles.noteChecklist} aria-hidden="true">
@@ -2697,43 +2725,54 @@ export function PersonalMemoBoard() {
 
           {widget.type === "clock" ? (
             (() => {
-              const clockView = stackedContentTier !== "detail" ? "digital" : widget.view ?? "analog";
               const widgetClock = formatClock(displayNow, widget.timezone);
-              const hourAngle = isClockLive ? ((widgetClock.hour % 12) + widgetClock.minute / 60) * 30 : 0;
-              const minuteAngle = isClockLive ? widgetClock.minute * 6 : 0;
-              const secondAngle = isClockLive ? widgetClock.second * 6 : 0;
+              const clockLayoutMode = getClockLayoutMode(widget.view, stackedPlacement, isStackedLayout);
+              const clockClassSuffix = clockLayoutMode === "analogOnly" ? "AnalogOnly" : `${clockLayoutMode[0].toUpperCase()}${clockLayoutMode.slice(1)}`;
+              const shouldRenderAnalogClock = clockLayoutMode === "analog" || clockLayoutMode === "analogOnly";
+              const shouldRenderDigitalClock = clockLayoutMode !== "analogOnly";
+              const analogClockDate = getAnalogClockDate(displayNow, widgetClock);
 
               return (
                 <div
-                  className={`${styles.clockCard} ${styles[`clockCard${clockView[0].toUpperCase()}${clockView.slice(1)}`]} ${
+                  className={`${styles.clockCard} ${styles[`clockCard${clockClassSuffix}`]} ${
                     stackedVariant ? styles[`clockCard${stackedVariant.shape[0].toUpperCase()}${stackedVariant.shape.slice(1)}`] : ""
                   }`}
                 >
-                  {clockView !== "digital" ? (
+                  {shouldRenderAnalogClock ? (
                     <div className={styles.analogClock} aria-hidden="true">
-                      {Array.from({ length: 12 }, (_, index) => (
-                        <span
-                          className={styles.clockTick}
-                          key={index}
-                          style={{ transform: `rotate(${index * 30}deg) translateY(${clockView === "compact" ? "-2.7rem" : "-4.3rem"})` }}
-                        />
-                      ))}
-                      {isClockLive ? (
-                        <>
-                          <span className={styles.clockHandHour} style={{ transform: `rotate(${hourAngle}deg)` }} />
-                          <span className={styles.clockHandMinute} style={{ transform: `rotate(${minuteAngle}deg)` }} />
-                          <span className={styles.clockHandSecond} style={{ transform: `rotate(${secondAngle}deg)` }} />
-                          <span className={styles.clockPin} />
-                        </>
-                      ) : null}
+                      <ReactClock
+                        className={styles.analogClockFace}
+                        hourHandLength={44}
+                        hourHandOppositeLength={8}
+                        hourHandWidth={3}
+                        hourMarksLength={7}
+                        hourMarksWidth={2}
+                        locale="ko-KR"
+                        minuteHandLength={64}
+                        minuteHandOppositeLength={10}
+                        minuteHandWidth={2}
+                        minuteMarksLength={3}
+                        minuteMarksWidth={1}
+                        renderNumbers={false}
+                        renderSecondHand={isClockLive}
+                        secondHandLength={72}
+                        secondHandOppositeLength={12}
+                        secondHandWidth={1}
+                        size="100%"
+                        value={isClockLive ? analogClockDate : null}
+                      />
                     </div>
                   ) : null}
-                  <div className={styles.digitalClock}>
-                    {stackedContentTier === "mini" || stackedContentTier === "detail" ? <p className={styles.clockLocation}>{getClockZoneLabel(widget)}</p> : null}
-                    <strong className={styles.clockTime}>{widgetClock.time}</strong>
-                    {isStackedLayout && stackedContentTier === "detail" && clockView !== "compact" ? <p className={styles.clockCaption}>{widget.caption}</p> : null}
-                  </div>
-                  {stackedContentTier === "summary" || stackedContentTier === "detail" ? <p className={styles.clockDate}>{widgetClock.date}</p> : null}
+                  {shouldRenderDigitalClock ? (
+                    <div className={styles.digitalClock}>
+                      {stackedContentTier === "mini" || stackedContentTier === "detail" || clockLayoutMode === "analog" ? (
+                        <p className={styles.clockLocation}>{getClockZoneLabel(widget)}</p>
+                      ) : null}
+                      <strong className={styles.clockTime}>{widgetClock.time}</strong>
+                      {isStackedLayout && stackedContentTier === "detail" && clockLayoutMode === "analog" ? <p className={styles.clockCaption}>{widget.caption}</p> : null}
+                    </div>
+                  ) : null}
+                  {shouldRenderDigitalClock && (stackedContentTier === "summary" || stackedContentTier === "detail") ? <p className={styles.clockDate}>{widgetClock.date}</p> : null}
                 </div>
               );
             })()
@@ -3017,8 +3056,8 @@ export function PersonalMemoBoard() {
             <section className={`${styles.linkInventoryPanel} ${styles.contentModalPanel}`}>
               <header className={styles.linkInventoryHeader}>
                 <div>
-                  <p className={styles.settingsEyebrow}>Todo details</p>
-                  <h2>{activeContentModalWidget.title}</h2>
+                  <p className={styles.settingsEyebrow}>{headerDate}</p>
+                  <h2>ToDo 리스트</h2>
                 </div>
                 <div className={styles.inventoryActions}>
                   <button
