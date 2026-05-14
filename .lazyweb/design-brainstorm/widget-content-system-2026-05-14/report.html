@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Widget Content System Brainstorm</title>
+    <style>
+      body { margin: 0; background: #f3eadc; color: #2f251e; font-family: ui-sans-serif, system-ui, sans-serif; }
+      main { width: min(960px, calc(100vw - 48px)); margin: 0 auto; padding: 56px 0; }
+      h1 { font-size: clamp(40px, 7vw, 84px); line-height: .92; letter-spacing: -.06em; margin: 0 0 20px; }
+      p, td, th { font-size: 16px; line-height: 1.55; }
+      table { width: 100%; border-collapse: collapse; overflow: hidden; border-radius: 20px; background: rgba(255,255,255,.62); }
+      th, td { padding: 14px 16px; border-bottom: 1px solid rgba(47,37,30,.1); text-align: left; vertical-align: top; }
+      th { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: rgba(47,37,30,.58); }
+      .hero { padding: 28px; border-radius: 28px; background: rgba(255,255,255,.56); box-shadow: 0 28px 70px rgba(67,51,31,.12); }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="hero">
+        <h1>Widget Content System</h1>
+        <p>위젯은 스팬이 달라질 때 같은 화면을 줄이는 것이 아니라, 크기별 정보 계약을 바꿔야 한다.</p>
+      </section>
+      <h2>Content Matrix</h2>
+      <table>
+        <thead><tr><th>Widget</th><th>Glance</th><th>Mini</th><th>Summary</th><th>Detail</th></tr></thead>
+        <tbody>
+          <tr><td>Links</td><td>Launcher icon</td><td>Launcher icon</td><td>Launcher icon</td><td>Launcher icon + modal</td></tr>
+          <tr><td>Note</td><td>First line</td><td>2-3 checklist rows</td><td>3-4 rows</td><td>Up to 8 rows + scroll</td></tr>
+          <tr><td>Markdown</td><td>First plain line</td><td>2-3 plain lines</td><td>Short preview</td><td>Full preview + scroll</td></tr>
+          <tr><td>Clock</td><td>Digital time</td><td>Time + location</td><td>Time + date</td><td>Analog + time + date</td></tr>
+          <tr><td>Weather</td><td>Temperature</td><td>Temperature + city</td><td>Temperature + H/L</td><td>Temperature + H/L + note</td></tr>
+        </tbody>
+      </table>
+    </main>
+  </body>
+</html>

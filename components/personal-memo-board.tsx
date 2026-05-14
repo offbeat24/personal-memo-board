@@ -180,6 +180,7 @@ type StackedGridState = {
 
 type StackedVariantSize = "compact" | "medium" | "large";
 type StackedVariantShape = "square" | "wide" | "tall";
+type StackedContentTier = "glance" | "mini" | "summary" | "detail";
 
 const STORAGE_KEY = "personal-memo-board/v13";
 const BOARD_BASE_WIDTH = 1360;
@@ -800,6 +801,48 @@ function getStackedVariant(size: Pick<StackedGridPlacement, "colSpan" | "rowSpan
     size: variantSize,
     shape,
   };
+}
+
+function getStackedContentTier(placement: Pick<StackedGridPlacement, "colSpan" | "rowSpan"> | null): StackedContentTier {
+  if (!placement) {
+    return "detail";
+  }
+
+  const area = placement.colSpan * placement.rowSpan;
+
+  if (area === 1) {
+    return "glance";
+  }
+
+  if (area === 2) {
+    return "mini";
+  }
+
+  if (area <= 4) {
+    return "summary";
+  }
+
+  return "detail";
+}
+
+function getVisibleItemCount(placement: Pick<StackedGridPlacement, "colSpan" | "rowSpan"> | null, tier: StackedContentTier) {
+  if (!placement) {
+    return 6;
+  }
+
+  if (tier === "glance") {
+    return 1;
+  }
+
+  if (tier === "mini") {
+    return placement.colSpan > placement.rowSpan ? 2 : 3;
+  }
+
+  if (tier === "summary") {
+    return placement.rowSpan === 1 ? 3 : 4;
+  }
+
+  return 8;
 }
 
 function getResizeMinimumSize(widget: Widget, scale: number) {
@@ -2272,6 +2315,8 @@ export function PersonalMemoBoard() {
     const canDragInStack = canReorderInStack && stackedEditMode;
     const stackedVariant = stackedPlacement ? getStackedVariant(stackedPlacement) : null;
     const stackedSpanClass = stackedPlacement ? styles[`stackedSpan${stackedPlacement.colSpan}x${stackedPlacement.rowSpan}`] : "";
+    const stackedContentTier = getStackedContentTier(stackedPlacement);
+    const visibleItemCount = getVisibleItemCount(stackedPlacement, stackedContentTier);
     const isMicroSpan = stackedPlacement?.colSpan === 1 && stackedPlacement.rowSpan === 1;
     const isShortSpan = stackedPlacement?.rowSpan === 1;
     const isNarrowSpan = stackedPlacement?.colSpan === 1;
@@ -2289,6 +2334,7 @@ export function PersonalMemoBoard() {
       stackedEditMode && canReorderInStack ? styles.widgetEditableMode : "",
       stackedVariant ? styles[`stackedVariant${stackedVariant.size[0].toUpperCase()}${stackedVariant.size.slice(1)}`] : "",
       stackedVariant ? styles[`stackedShape${stackedVariant.shape[0].toUpperCase()}${stackedVariant.shape.slice(1)}`] : "",
+      styles[`stackedTier${stackedContentTier[0].toUpperCase()}${stackedContentTier.slice(1)}`],
       stackedSpanClass,
       stackedDragWidgetId === widget.id ? styles.widgetDragging : "",
       extraClassName ?? "",
@@ -2381,6 +2427,7 @@ export function PersonalMemoBoard() {
               stackedEditMode && canReorderInStack ? styles.widgetEditableMode : "",
               stackedVariant ? styles[`stackedVariant${stackedVariant.size[0].toUpperCase()}${stackedVariant.size.slice(1)}`] : "",
               stackedVariant ? styles[`stackedShape${stackedVariant.shape[0].toUpperCase()}${stackedVariant.shape.slice(1)}`] : "",
+              styles[`stackedTier${stackedContentTier[0].toUpperCase()}${stackedContentTier.slice(1)}`],
               stackedSpanClass,
               stackedDragWidgetId === widget.id ? styles.widgetDragging : "",
               extraClassName ?? "",
@@ -2586,18 +2633,7 @@ export function PersonalMemoBoard() {
                   {widget.body
                     .split("\n")
                     .filter(Boolean)
-                    .slice(
-                      0,
-                      isShortSpan
-                        ? stackedPlacement?.colSpan === 3
-                          ? 2
-                          : 1
-                        : stackedVariant?.size === "compact"
-                          ? 1
-                          : stackedVariant?.size === "medium"
-                            ? 3
-                            : 6,
-                    )
+                    .slice(0, visibleItemCount)
                     .map((line) => (
                     <span className={styles.noteCheckRow} key={line}>
                       <span className={styles.noteBox} />
@@ -2634,11 +2670,11 @@ export function PersonalMemoBoard() {
                   <MiniMarkdown
                     source={
                       isShortSpan
-                        ? getPlainPreviewLines(widget.source).slice(0, stackedPlacement?.colSpan === 3 ? 3 : 2).join("\n")
+                        ? getPlainPreviewLines(widget.source).slice(0, visibleItemCount).join("\n")
                         : stackedVariant?.size === "compact"
-                          ? getPlainPreviewLines(widget.source).slice(0, 2).join("\n")
+                          ? getPlainPreviewLines(widget.source).slice(0, visibleItemCount).join("\n")
                           : stackedVariant?.size === "medium"
-                            ? widget.source.split("\n").slice(0, 5).join("\n")
+                            ? widget.source.split("\n").slice(0, visibleItemCount + 1).join("\n")
                             : widget.source
                     }
                   />
@@ -2686,11 +2722,11 @@ export function PersonalMemoBoard() {
                     </div>
                   ) : null}
                   <div className={styles.digitalClock}>
-                    {!isMicroSpan ? <p className={styles.clockLocation}>{getClockZoneLabel(widget)}</p> : null}
+                    {stackedContentTier !== "glance" ? <p className={styles.clockLocation}>{getClockZoneLabel(widget)}</p> : null}
                     <strong className={styles.clockTime}>{widgetClock.time}</strong>
-                    {stackedVariant?.size !== "compact" && clockView !== "compact" ? <p className={styles.clockCaption}>{widget.caption}</p> : null}
+                    {stackedContentTier === "detail" && clockView !== "compact" ? <p className={styles.clockCaption}>{widget.caption}</p> : null}
                   </div>
-                  {stackedVariant?.size !== "compact" ? <p className={styles.clockDate}>{widgetClock.date}</p> : null}
+                  {stackedContentTier === "summary" || stackedContentTier === "detail" ? <p className={styles.clockDate}>{widgetClock.date}</p> : null}
                 </div>
               );
             })()
@@ -2703,9 +2739,9 @@ export function PersonalMemoBoard() {
               } ${stackedVariant?.size === "compact" ? styles.weatherCardCompactVariant : ""}`}
             >
               <div className={styles.weatherTopline}>
-                {!isMicroSpan ? (
+                {stackedContentTier !== "glance" ? (
                   <div className={styles.weatherIdentity}>
-                    {(widget.view ?? "summary") !== "compact" && stackedVariant?.size !== "compact" && !isNarrowSpan ? (
+                    {(widget.view ?? "summary") !== "compact" && stackedContentTier !== "mini" && !isNarrowSpan ? (
                       <div className={styles.weatherIcon} aria-hidden="true">
                         <span className={styles.weatherSun} />
                         <span className={styles.weatherCloud} />
@@ -2713,7 +2749,7 @@ export function PersonalMemoBoard() {
                     ) : null}
                     <div className={styles.weatherCopy}>
                       <p className={styles.weatherLocation}>{widget.location}</p>
-                      {!isShortSpan ? <p className={styles.weatherCondition}>{widget.condition}</p> : null}
+                      {stackedContentTier === "summary" || stackedContentTier === "detail" ? <p className={styles.weatherCondition}>{widget.condition}</p> : null}
                     </div>
                   </div>
                 ) : null}
@@ -2721,13 +2757,13 @@ export function PersonalMemoBoard() {
                   <strong className={styles.weatherTemp}>{widget.temperature}</strong>
                 </div>
               </div>
-              {(widget.view ?? "summary") !== "compact" && stackedVariant?.size !== "compact" && !isShortSpan ? (
+              {(widget.view ?? "summary") !== "compact" && (stackedContentTier === "summary" || stackedContentTier === "detail") && !isShortSpan ? (
                 <div className={styles.weatherMetaRow}>
                   <div className={styles.weatherRange}>
                     <span>H {widget.high}</span>
                     <span>L {widget.low}</span>
                   </div>
-                  <p className={styles.weatherNote}>{widget.note}</p>
+                  {stackedContentTier === "detail" ? <p className={styles.weatherNote}>{widget.note}</p> : null}
                 </div>
               ) : null}
             </div>
