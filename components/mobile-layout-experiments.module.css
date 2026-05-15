@@ -1,0 +1,275 @@
+.page {
+  min-height: 100vh;
+  padding: 2rem 1rem 4rem;
+  background:
+    radial-gradient(circle at top, rgba(255, 248, 240, 0.85), transparent 28%),
+    linear-gradient(180deg, #f3dfca 0%, #ead4bc 100%);
+  color: #2c201a;
+}
+
+.pageHeader {
+  max-width: 72rem;
+  margin: 0 auto 1.5rem;
+}
+
+.pageEyebrow {
+  margin: 0 0 0.35rem;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(44, 32, 26, 0.58);
+}
+
+.pageHeader h1 {
+  margin: 0;
+  font-size: clamp(1.8rem, 4vw, 2.6rem);
+}
+
+.pageCopy {
+  max-width: 42rem;
+  margin: 0.7rem 0 0;
+  color: rgba(44, 32, 26, 0.72);
+}
+
+.experiment {
+  max-width: 72rem;
+  margin: 0 auto 2rem;
+}
+
+.experimentHeader {
+  margin-bottom: 0.8rem;
+}
+
+.experimentEyebrow {
+  margin: 0 0 0.25rem;
+  color: rgba(44, 32, 26, 0.58);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.experimentHeader h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.phoneFrame {
+  width: min(100%, 390px);
+  margin: 0 auto;
+  padding: 0.95rem;
+  border-radius: 2rem;
+  background: rgba(255, 251, 246, 0.72);
+  box-shadow:
+    0 24px 60px rgba(65, 44, 25, 0.14),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(14px);
+}
+
+.topRail,
+.splitRow,
+.widgetMiniGrid,
+.readingStack {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.topRail {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 0.75rem;
+}
+
+.topRail span {
+  display: inline-flex;
+  justify-content: center;
+  border-radius: 999px;
+  padding: 0.5rem 0.35rem;
+  background: rgba(255, 255, 255, 0.54);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.splitRow,
+.widgetMiniGrid,
+.readingStack {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 0.75rem;
+}
+
+.card {
+  border-radius: 1.5rem;
+  padding: 0.95rem 1rem;
+  background: rgba(255, 255, 255, 0.76);
+  box-shadow:
+    0 16px 34px rgba(65, 44, 25, 0.08),
+    inset 0 0 0 1px rgba(90, 64, 40, 0.08);
+}
+
+.cardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.cardHeader strong {
+  font-size: 1rem;
+}
+
+.cardHeader span {
+  color: rgba(44, 32, 26, 0.56);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.memoCard {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0)),
+    #f4ead0;
+}
+
+.memoList {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.memoList span {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.checkBox {
+  width: 0.82rem;
+  height: 0.82rem;
+  border-radius: 0.2rem;
+  border: 1px solid rgba(44, 32, 26, 0.35);
+}
+
+.utilityCard {
+  display: grid;
+  align-content: start;
+  min-height: 8.4rem;
+}
+
+.utilityLabel,
+.focusEyebrow {
+  margin: 0;
+  color: rgba(44, 32, 26, 0.58);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.bigValue {
+  margin-top: 0.35rem;
+  font-size: clamp(1.6rem, 8vw, 2.4rem);
+  line-height: 1;
+}
+
+.utilityMeta {
+  margin: auto 0 0;
+  color: rgba(44, 32, 26, 0.62);
+  font-size: 0.8rem;
+}
+
+.linksCard {
+  margin-top: 0.75rem;
+}
+
+.linksCompact .linkGrid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.linkGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.7rem 0.5rem;
+}
+
+.linkTile {
+  display: grid;
+  justify-items: center;
+  gap: 0.32rem;
+  min-width: 0;
+}
+
+.linkTile span:last-child {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linkBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.45rem;
+  height: 2.45rem;
+  border-radius: 0.78rem;
+  background: rgba(248, 250, 255, 0.92);
+  box-shadow:
+    0 10px 22px rgba(48, 34, 20, 0.08),
+    inset 0 0 0 1px rgba(48, 34, 20, 0.06);
+  font-size: 0.72rem;
+  font-weight: 900;
+}
+
+.bottomDock {
+  position: sticky;
+  bottom: 0.5rem;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin-top: 0.95rem;
+}
+
+.bottomDock button {
+  border: 0;
+  border-radius: 999px;
+  padding: 0.7rem 0.5rem;
+  background: rgba(80, 46, 28, 0.9);
+  color: #fffaf4;
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.widgetBoard {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.widgetHero {
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.66), rgba(255, 255, 255, 0.34)),
+    rgba(255, 255, 255, 0.76);
+}
+
+.focusCard h3 {
+  margin: 0.3rem 0 0.8rem;
+  font-size: 1.25rem;
+}
+
+.markdownCard {
+  margin-top: 0.75rem;
+}
+
+@media (min-width: 980px) {
+  .experiment {
+    display: grid;
+    grid-template-columns: minmax(0, 15rem) minmax(0, 390px);
+    align-items: start;
+    gap: 1.4rem;
+  }
+
+  .experimentHeader {
+    margin: 1rem 0 0;
+  }
+}

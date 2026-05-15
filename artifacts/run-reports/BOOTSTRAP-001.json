@@ -8,6 +8,7 @@
   "changed_scope": [
     "app/",
     "components/",
+    "artifacts/evidence/BOOTSTRAP-001/",
     "package.json",
     "package-lock.json",
     "tsconfig.json",
@@ -33,14 +34,40 @@
       "name": "production_build",
       "status": "passed",
       "details": "Ran npm run build under Node 20.19.6 and Next.js 16.2.4 completed successfully."
+    },
+    {
+      "name": "stacked_clock_span_browser_review",
+      "status": "passed",
+      "details": "Verified 1x1, 1x2, 2x1, 2x2, 3x1, and 3x2 stacked analog clock spans at 590px width; analog, digital, and time elements stayed within card bounds."
+    },
+    {
+      "name": "todo_modal_scroll_review",
+      "status": "passed",
+      "details": "Verified the centered ToDo modal with 18 items at 544px width; the list had overflowY auto with scrollHeight greater than clientHeight and checkboxes were interactive."
+    },
+    {
+      "name": "todo_date_add_calendar_review",
+      "status": "passed",
+      "details": "Verified date-specific ToDo lists in the in-app browser: tapping the ToDo widget body opens the base detail/add modal, the add input has no placeholder text, and tapping the date button expands @daypicker/react inside the same dialog with only one ToDo dialog present."
     }
   ],
-  "evidence_paths": [],
+  "evidence_paths": [
+    "artifacts/evidence/BOOTSTRAP-001/clock-span-1x1.png",
+    "artifacts/evidence/BOOTSTRAP-001/clock-span-1x2.png",
+    "artifacts/evidence/BOOTSTRAP-001/clock-span-2x1.png",
+    "artifacts/evidence/BOOTSTRAP-001/clock-span-2x2.png",
+    "artifacts/evidence/BOOTSTRAP-001/clock-span-3x1.png",
+    "artifacts/evidence/BOOTSTRAP-001/clock-span-3x2.png",
+    "artifacts/evidence/BOOTSTRAP-001/todo-modal-scroll-18-items.png",
+    "artifacts/evidence/BOOTSTRAP-001/todo-inline-calendar-dom.txt"
+  ],
   "failures": [],
   "handoff_notes": [
     "The current board uses localStorage and mock weather data; cloud sync, auth, and live weather are still pending.",
-    "Browser review evidence has not been captured yet because the next step should be to run the local dev server and inspect desktop and mobile layouts.",
-    "Use Node 20.19.6 LTS before any npm command in this repository."
+    "Stacked analog clock span review evidence was captured at 590px width; broader desktop/mobile regression passes should still be repeated before a release handoff.",
+    "Use Node 20.19.6 LTS before any npm command in this repository.",
+    "ToDo detail modal now uses a fixed blurred backdrop, centered dialog, interactive checkboxes, and internal list scrolling for longer todo lists.",
+    "ToDo now stores items by widget and date, supports adding items from the base modal, and expands @daypicker/react inline inside that modal from the date label."
   ],
   "next_actions": [
     "Add Google auth and persisted board storage.",

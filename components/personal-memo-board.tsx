@@ -9,10 +9,13 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
+import { DayPicker } from "@daypicker/react";
+import { ko } from "@daypicker/react/locale/ko";
+import ReactClock from "react-clock";
 import { MiniMarkdown } from "./mini-markdown";
 import styles from "./personal-memo-board.module.css";
 
-type ThemeMode = "cork" | "desk" | "focus" | "canvas";
+type ThemeMode = "cork" | "desk" | "focus" | "canvas" | "sunrise" | "harbor";
 
 type ActiveWidgetType = "note" | "link" | "linkGroup" | "markdown" | "clock" | "weather";
 type StoredWidgetType = ActiveWidgetType | "links";
@@ -90,6 +93,11 @@ type StoredWidget = Widget | LegacyLinksWidget;
 type StoredState = {
   theme: ThemeMode;
   widgets: StoredWidget[];
+  stackedLayout?: Partial<StackedLayoutState>;
+  stackedGrid?: StackedGridState;
+  todoChecks?: Record<string, boolean>;
+  todoListsByDate?: Record<string, Record<string, string[]>>;
+  selectedTodoDate?: string;
 };
 
 type InteractionState = {
@@ -138,25 +146,123 @@ type IconName =
   | "trash"
   | "sliders"
   | "edit"
+  | "layout"
   | "settings"
   | "collapse"
   | "clip";
 
-const STORAGE_KEY = "personal-memo-board/v10";
+type StackedViewportMode = "phone" | "tablet";
+type StackedLayoutDensity = "full" | "paired";
+
+type StackedViewportLayout = {
+  order: string[];
+  densityById: Record<string, StackedLayoutDensity>;
+};
+
+type StackedLayoutState = Record<StackedViewportMode, StackedViewportLayout>;
+
+type StackedBlock =
+  | {
+      type: "full";
+      widget: Widget;
+    }
+  | {
+      type: "paired";
+      widgets: Widget[];
+    };
+
+type GridSpanValue = 1 | 2 | 3;
+
+type StackedGridPlacement = {
+  colStart: number;
+  rowStart: number;
+  colSpan: GridSpanValue;
+  rowSpan: GridSpanValue;
+};
+
+type StackedGridState = {
+  version: 1;
+  placements: Record<string, StackedGridPlacement>;
+};
+
+type StackedVariantSize = "compact" | "medium" | "large";
+type StackedVariantShape = "square" | "wide" | "tall";
+type StackedContentTier = "glance" | "mini" | "summary" | "detail";
+type ClockLayoutMode = "analog" | "analogOnly" | "digital" | "compact";
+
+const STORAGE_KEY = "personal-memo-board/v13";
 const BOARD_BASE_WIDTH = 1360;
-const BOARD_STACK_BREAKPOINT = 980;
+const BOARD_STACK_BREAKPOINT = 760;
+const BOARD_PHONE_BREAKPOINT = 560;
 const BOARD_TOP_SAFE_ZONE = 92;
 const LINK_ICON_WIDTH = 82;
 const LINK_ICON_HEIGHT = 86;
+const STACKED_GRID_COLUMNS = 3;
+const STACKED_ROW_SIZE = 116;
+const STACKED_GAP_SIZE = 12;
 
-const themeLabels: Record<ThemeMode, string> = {
-  cork: "Refined cork",
-  desk: "Clean desk",
-  focus: "Minimal focus",
-  canvas: "Modular canvas",
-};
+const STACKED_SPAN_PRESETS: Array<{ label: string; colSpan: GridSpanValue; rowSpan: GridSpanValue }> = [
+  { label: "1x1", colSpan: 1, rowSpan: 1 },
+  { label: "1x2", colSpan: 1, rowSpan: 2 },
+  { label: "2x1", colSpan: 2, rowSpan: 1 },
+  { label: "2x2", colSpan: 2, rowSpan: 2 },
+  { label: "3x1", colSpan: 3, rowSpan: 1 },
+  { label: "3x2", colSpan: 3, rowSpan: 2 },
+];
 
-const themeModes = Object.keys(themeLabels) as ThemeMode[];
+const themeOptions: Array<{
+  mode: ThemeMode;
+  label: string;
+  eyebrow: string;
+  description: string;
+  swatches: [string, string, string];
+}> = [
+  {
+    mode: "cork",
+    label: "Refined cork",
+    eyebrow: "Warm default",
+    description: "핀과 종이의 감각을 유지하면서 여백을 정리한 홈 베이스",
+    swatches: ["#855424", "#f6dfa7", "#fff8ed"],
+  },
+  {
+    mode: "desk",
+    label: "Clean desk",
+    eyebrow: "Editorial surface",
+    description: "밝은 데스크 재질과 서늘한 보조색으로 작업면을 또렷하게 유지",
+    swatches: ["#4d6873", "#f7f2e9", "#ffffff"],
+  },
+  {
+    mode: "focus",
+    label: "Minimal focus",
+    eyebrow: "Quiet planning",
+    description: "산뜻한 녹색 계열과 낮은 대비로 메모와 일정 읽기에 집중",
+    swatches: ["#4d7664", "#dfe9dc", "#fbfff9"],
+  },
+  {
+    mode: "canvas",
+    label: "Modular canvas",
+    eyebrow: "Soft gallery",
+    description: "카드를 조금 더 정제된 캔버스 위에 올리는 스튜디오 보드",
+    swatches: ["#73526d", "#ece7ef", "#fffefa"],
+  },
+  {
+    mode: "sunrise",
+    label: "Sunrise paper",
+    eyebrow: "Day-start mood",
+    description: "살구빛과 장밋빛 종이 층으로 아침용 스타트 보드를 강조",
+    swatches: ["#cb6f58", "#ffe1cf", "#fff8f1"],
+  },
+  {
+    mode: "harbor",
+    label: "Harbor glass",
+    eyebrow: "Calm utility",
+    description: "해안빛 회청색과 유리 레이어로 링크와 정보 위젯의 구조를 강화",
+    swatches: ["#3d6672", "#d8e7e8", "#f7fbfb"],
+  },
+];
+
+const themeLabels = Object.fromEntries(themeOptions.map((option) => [option.mode, option.label])) as Record<ThemeMode, string>;
+const themeModes = themeOptions.map((option) => option.mode);
 
 const addableWidgetTypes: Array<{ type: Widget["type"]; label: string; tooltip: string }> = [
   { type: "note", label: "Add note", tooltip: "짧은 메모를 붙이는 위젯" },
@@ -325,6 +431,455 @@ function getMinimumSize(widget: Widget) {
   return getOptimalSize(widget);
 }
 
+function createEmptyStackedViewportLayout(): StackedViewportLayout {
+  return {
+    order: [],
+    densityById: {},
+  };
+}
+
+function createDefaultStackedLayoutState(): StackedLayoutState {
+  return {
+    phone: createEmptyStackedViewportLayout(),
+    tablet: createEmptyStackedViewportLayout(),
+  };
+}
+
+function getDefaultStackedSpan(widget: Widget): Pick<StackedGridPlacement, "colSpan" | "rowSpan"> {
+  switch (widget.type) {
+    case "note":
+      return { colSpan: 3, rowSpan: 2 };
+    case "clock":
+      return { colSpan: 2, rowSpan: 2 };
+    case "weather":
+      return { colSpan: 2, rowSpan: 2 };
+    case "markdown":
+      return { colSpan: 3, rowSpan: 2 };
+    case "linkGroup":
+      return { colSpan: 1, rowSpan: 1 };
+    case "link":
+      return { colSpan: 1, rowSpan: 1 };
+  }
+}
+
+function clampStackedRowSpan(rowSpan: GridSpanValue): GridSpanValue {
+  return Math.min(rowSpan, 2) as GridSpanValue;
+}
+
+function createEmptyStackedGridState(): StackedGridState {
+  return {
+    version: 1,
+    placements: {},
+  };
+}
+
+function hashString(value: string) {
+  return value.split("").reduce((result, character) => result + character.charCodeAt(0), 0);
+}
+
+function getPlainPreviewLines(source: string) {
+  return source
+    .split("\n")
+    .map((line) =>
+      line
+        .replace(/^#{1,6}\s*/, "")
+        .replace(/^[-*]\s+/, "")
+        .replace(/\*\*/g, "")
+        .trim(),
+    )
+    .filter(Boolean);
+}
+
+function isStackedAdjustableWidget(widget: Widget) {
+  return widget.type !== "link";
+}
+
+function supportsStackedDensity(widget: Widget) {
+  return widget.type === "clock" || widget.type === "weather";
+}
+
+function getDefaultStackedDensity(widget: Widget): StackedLayoutDensity {
+  return supportsStackedDensity(widget) ? "paired" : "full";
+}
+
+function getStackedViewportMode(boardWidth: number): StackedViewportMode | null {
+  if (boardWidth > BOARD_STACK_BREAKPOINT) {
+    return null;
+  }
+
+  return boardWidth <= BOARD_PHONE_BREAKPOINT ? "phone" : "tablet";
+}
+
+function buildDefaultStackedOrder(widgets: Widget[]) {
+  const priorityByType: Record<Widget["type"], number> = {
+    note: 0,
+    clock: 1,
+    weather: 1,
+    markdown: 2,
+    linkGroup: 3,
+    link: 4,
+  };
+
+  return widgets
+    .filter(isStackedAdjustableWidget)
+    .map((widget, index) => ({
+      id: widget.id,
+      priority: priorityByType[widget.type] ?? 9,
+      index,
+    }))
+    .sort((left, right) => left.priority - right.priority || left.index - right.index)
+    .map((item) => item.id);
+}
+
+function resolveStackedViewportLayout(widgets: Widget[], viewportLayout?: StackedViewportLayout | null) {
+  const stackedWidgets = widgets.filter(isStackedAdjustableWidget);
+  const stackedWidgetIds = new Set(stackedWidgets.map((widget) => widget.id));
+  const defaultOrder = buildDefaultStackedOrder(widgets);
+  const storedOrder = (viewportLayout?.order ?? []).filter((widgetId) => stackedWidgetIds.has(widgetId));
+  const missingIds = defaultOrder.filter((widgetId) => !storedOrder.includes(widgetId));
+  const order = [...storedOrder, ...missingIds];
+  const densityById = stackedWidgets.reduce<Record<string, StackedLayoutDensity>>((result, widget) => {
+    result[widget.id] = viewportLayout?.densityById?.[widget.id] ?? getDefaultStackedDensity(widget);
+    return result;
+  }, {});
+
+  return {
+    order,
+    densityById,
+  };
+}
+
+function normalizeStoredStackedLayout(input?: Partial<StackedLayoutState>) {
+  const defaultState = createDefaultStackedLayoutState();
+
+  if (!input) {
+    return defaultState;
+  }
+
+  for (const viewportMode of ["phone", "tablet"] as const) {
+    const entry = input[viewportMode];
+
+    if (!entry || typeof entry !== "object") {
+      continue;
+    }
+
+    defaultState[viewportMode] = {
+      order: Array.isArray(entry.order) ? entry.order.filter((item): item is string => typeof item === "string") : [],
+      densityById:
+        entry.densityById && typeof entry.densityById === "object"
+          ? Object.fromEntries(
+              Object.entries(entry.densityById).filter(
+                (entry): entry is [string, StackedLayoutDensity] =>
+                  typeof entry[0] === "string" && (entry[1] === "full" || entry[1] === "paired"),
+              ),
+            )
+          : {},
+    };
+  }
+
+  return defaultState;
+}
+
+function buildStackedBlocks(orderedWidgets: Widget[], densityById: Record<string, StackedLayoutDensity>) {
+  const blocks: StackedBlock[] = [];
+  let pairedBuffer: Widget[] = [];
+
+  const flushPairedBuffer = () => {
+    if (pairedBuffer.length === 0) {
+      return;
+    }
+
+    blocks.push({
+      type: "paired",
+      widgets: pairedBuffer,
+    });
+    pairedBuffer = [];
+  };
+
+  for (const widget of orderedWidgets) {
+    if ((densityById[widget.id] ?? getDefaultStackedDensity(widget)) === "paired") {
+      pairedBuffer.push(widget);
+
+      if (pairedBuffer.length === 2) {
+        flushPairedBuffer();
+      }
+
+      continue;
+    }
+
+    flushPairedBuffer();
+    blocks.push({
+      type: "full",
+      widget,
+    });
+  }
+
+  flushPairedBuffer();
+
+  return blocks;
+}
+
+function getDefaultStackedOrder(widgets: Widget[]) {
+  return buildDefaultStackedOrder(widgets);
+}
+
+function getOrderFromStackedGrid(widgets: Widget[], stackedGrid?: StackedGridState | null) {
+  const defaultOrder = getDefaultStackedOrder(widgets);
+
+  if (!stackedGrid) {
+    return defaultOrder;
+  }
+
+  const sortedIds = Object.entries(stackedGrid.placements)
+    .sort((left, right) => left[1].rowStart - right[1].rowStart || left[1].colStart - right[1].colStart)
+    .map(([widgetId]) => widgetId)
+    .filter((widgetId) => defaultOrder.includes(widgetId));
+
+  const missingIds = defaultOrder.filter((widgetId) => !sortedIds.includes(widgetId));
+  return [...sortedIds, ...missingIds];
+}
+
+function packStackedGridPlacements(
+  widgets: Widget[],
+  orderedIds: string[],
+  sourcePlacements?: Record<string, StackedGridPlacement>,
+): Record<string, StackedGridPlacement> {
+  const placements: Record<string, StackedGridPlacement> = {};
+  const occupancy = new Set<string>();
+
+  const canPlace = (colStart: number, rowStart: number, colSpan: number, rowSpan: number) => {
+    if (colStart + colSpan - 1 > STACKED_GRID_COLUMNS) {
+      return false;
+    }
+
+    for (let rowOffset = 0; rowOffset < rowSpan; rowOffset += 1) {
+      for (let colOffset = 0; colOffset < colSpan; colOffset += 1) {
+        const key = `${rowStart + rowOffset}:${colStart + colOffset}`;
+
+        if (occupancy.has(key)) {
+          return false;
+        }
+      }
+    }
+
+    return true;
+  };
+
+  const occupy = (colStart: number, rowStart: number, colSpan: number, rowSpan: number) => {
+    for (let rowOffset = 0; rowOffset < rowSpan; rowOffset += 1) {
+      for (let colOffset = 0; colOffset < colSpan; colOffset += 1) {
+        occupancy.add(`${rowStart + rowOffset}:${colStart + colOffset}`);
+      }
+    }
+  };
+
+  for (const widgetId of orderedIds) {
+    const widget = widgets.find((item) => item.id === widgetId);
+
+    if (!widget || widget.type === "link") {
+      continue;
+    }
+
+    const defaultSpan = getDefaultStackedSpan(widget);
+    const storedSpan = sourcePlacements?.[widgetId];
+    const colSpan = widget.type === "linkGroup" ? defaultSpan.colSpan : storedSpan?.colSpan ?? defaultSpan.colSpan;
+    const rowSpan =
+      widget.type === "linkGroup" ? defaultSpan.rowSpan : clampStackedRowSpan(storedSpan?.rowSpan ?? defaultSpan.rowSpan);
+    let rowStart = 1;
+    let found = false;
+
+    while (!found) {
+      for (let colStart = 1; colStart <= STACKED_GRID_COLUMNS - colSpan + 1; colStart += 1) {
+        if (!canPlace(colStart, rowStart, colSpan, rowSpan)) {
+          continue;
+        }
+
+        placements[widgetId] = {
+          colStart,
+          rowStart,
+          colSpan,
+          rowSpan,
+        };
+        occupy(colStart, rowStart, colSpan, rowSpan);
+        found = true;
+        break;
+      }
+
+      rowStart += 1;
+    }
+  }
+
+  return placements;
+}
+
+function migrateLegacyStackedOrder(widgets: Widget[], legacyLayout?: Partial<StackedLayoutState>) {
+  const preferredOrder = legacyLayout?.phone?.order?.length ? legacyLayout.phone.order : legacyLayout?.tablet?.order ?? [];
+  const defaultOrder = getDefaultStackedOrder(widgets);
+  const filteredPreferred = preferredOrder.filter((widgetId) => defaultOrder.includes(widgetId));
+  const missingIds = defaultOrder.filter((widgetId) => !filteredPreferred.includes(widgetId));
+  return [...filteredPreferred, ...missingIds];
+}
+
+function normalizeStoredStackedGrid(widgets: Widget[], stackedGrid?: StackedGridState, legacyLayout?: Partial<StackedLayoutState>): StackedGridState {
+  const orderedIds = stackedGrid
+    ? getOrderFromStackedGrid(widgets, stackedGrid)
+    : migrateLegacyStackedOrder(widgets, legacyLayout);
+
+  return {
+    version: 1,
+    placements: packStackedGridPlacements(widgets, orderedIds, stackedGrid?.placements),
+  } satisfies StackedGridState;
+}
+
+function reorderStackedGridState(
+  widgets: Widget[],
+  stackedGrid: StackedGridState,
+  draggedWidgetId: string,
+  targetWidgetId: string,
+): StackedGridState {
+  if (draggedWidgetId === targetWidgetId) {
+    return stackedGrid;
+  }
+
+  const order = getOrderFromStackedGrid(widgets, stackedGrid);
+  const fromIndex = order.indexOf(draggedWidgetId);
+  const targetIndex = order.indexOf(targetWidgetId);
+
+  if (fromIndex === -1 || targetIndex === -1) {
+    return stackedGrid;
+  }
+
+  const nextOrder = [...order];
+  const [movedId] = nextOrder.splice(fromIndex, 1);
+  const insertionIndex = fromIndex < targetIndex ? targetIndex - 1 : targetIndex;
+
+  if (nextOrder[insertionIndex] === movedId) {
+    return stackedGrid;
+  }
+
+  nextOrder.splice(insertionIndex, 0, movedId);
+
+  return {
+    version: 1,
+    placements: packStackedGridPlacements(widgets, nextOrder, stackedGrid.placements),
+  };
+}
+
+function resizeStackedGridWidget(
+  widgets: Widget[],
+  stackedGrid: StackedGridState,
+  widgetId: string,
+  nextSpan: Pick<StackedGridPlacement, "colSpan" | "rowSpan">,
+): StackedGridState {
+  const order = getOrderFromStackedGrid(widgets, stackedGrid);
+
+  return {
+    version: 1,
+    placements: packStackedGridPlacements(widgets, order, {
+      ...stackedGrid.placements,
+      [widgetId]: {
+        ...(stackedGrid.placements[widgetId] ?? {
+          colStart: 1,
+          rowStart: 1,
+        }),
+        colSpan: nextSpan.colSpan,
+        rowSpan: nextSpan.rowSpan,
+      },
+    }),
+  };
+}
+
+function getStackedVariant(size: Pick<StackedGridPlacement, "colSpan" | "rowSpan">): { size: StackedVariantSize; shape: StackedVariantShape } {
+  const area = size.colSpan * size.rowSpan;
+
+  let variantSize: StackedVariantSize = "medium";
+
+  if (area <= 2) {
+    variantSize = "compact";
+  } else if (area >= 6) {
+    variantSize = "large";
+  }
+
+  let shape: StackedVariantShape = "square";
+
+  if (size.colSpan > size.rowSpan) {
+    shape = "wide";
+  } else if (size.rowSpan > size.colSpan) {
+    shape = "tall";
+  }
+
+  return {
+    size: variantSize,
+    shape,
+  };
+}
+
+function getStackedContentTier(placement: Pick<StackedGridPlacement, "colSpan" | "rowSpan"> | null): StackedContentTier {
+  if (!placement) {
+    return "detail";
+  }
+
+  const area = placement.colSpan * placement.rowSpan;
+
+  if (area === 1) {
+    return "glance";
+  }
+
+  if (area === 2) {
+    return "mini";
+  }
+
+  if (area <= 4) {
+    return "summary";
+  }
+
+  return "detail";
+}
+
+function getVisibleItemCount(placement: Pick<StackedGridPlacement, "colSpan" | "rowSpan"> | null, tier: StackedContentTier) {
+  if (!placement) {
+    return 6;
+  }
+
+  if (tier === "glance") {
+    return 1;
+  }
+
+  if (tier === "mini") {
+    return placement.colSpan > placement.rowSpan ? 2 : 3;
+  }
+
+  if (tier === "summary") {
+    return placement.rowSpan === 1 ? 3 : 4;
+  }
+
+  return 8;
+}
+
+function getClockLayoutMode(
+  selectedView: ClockWidget["view"] | undefined,
+  placement: Pick<StackedGridPlacement, "colSpan" | "rowSpan"> | null,
+  isStackedLayout: boolean,
+): ClockLayoutMode {
+  const view = selectedView ?? "analog";
+
+  if (view !== "analog") {
+    return view;
+  }
+
+  if (isStackedLayout && placement && placement.colSpan === 1 && placement.rowSpan === 1) {
+    return "analogOnly";
+  }
+
+  return "analog";
+}
+
+function getAnalogClockDate(baseDate: Date, clock: ReturnType<typeof formatClock>) {
+  const clockDate = new Date(baseDate);
+  clockDate.setHours(clock.hour, clock.minute, clock.second, 0);
+  return clockDate;
+}
+
 function getResizeMinimumSize(widget: Widget, scale: number) {
   const minimumSize = getMinimumSize(widget);
 
@@ -370,14 +925,14 @@ function getOptimalSize(widget: Widget) {
     const view = widget.view ?? "summary";
 
     if (view === "compact") {
-      return { width: 260, height: 144 };
+      return { width: 280, height: 160 };
     }
 
     if (view === "detail") {
-      return { width: 320, height: 244 };
+      return { width: 340, height: 244 };
     }
 
-    return { width: 300, height: 200 };
+    return { width: 340, height: 216 };
   }
 
   if (widget.type === "markdown") {
@@ -818,6 +1373,17 @@ function Icon({ name, className }: { name: IconName; className?: string }) {
     );
   }
 
+  if (name === "layout") {
+    return (
+      <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
+        <path
+          d="M2.4 2.4h4.8v4.8H2.4V2.4Zm1.4 1.4v2h2v-2h-2Zm5 5h4.8v4.8H8.8V8.8Zm1.4 1.4v2h2v-2h-2Zm-7.8-1.4h4.8v4.8H2.4V8.8Zm1.4 1.4v2h2v-2h-2Zm5-7.8h4.8v4.8H8.8V2.4Zm1.4 1.4v2h2v-2h-2Z"
+          fill="currentColor"
+        />
+      </svg>
+    );
+  }
+
   if (name === "collapse") {
     return (
       <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
@@ -946,6 +1512,14 @@ function makeWidget(type: Widget["type"], index: number): Widget {
 }
 
 function themeClassName(theme: ThemeMode) {
+  if (theme === "sunrise") {
+    return styles.sunrise;
+  }
+
+  if (theme === "harbor") {
+    return styles.harbor;
+  }
+
   if (theme === "desk") {
     return styles.desk;
   }
@@ -965,28 +1539,87 @@ function isThemeMode(value: unknown): value is ThemeMode {
   return typeof value === "string" && themeModes.includes(value as ThemeMode);
 }
 
+function formatDateKey(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
+function isDateKey(value: unknown): value is string {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
+function dateFromKey(dateKey: string) {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
+
+function formatMonthKey(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+
+  return `${year}-${month}`;
+}
+
+function monthFromKey(monthKey: string) {
+  const [year, month] = monthKey.split("-").map(Number);
+  return new Date(year, month - 1, 1);
+}
+
+function formatTodoDateLabel(dateKey: string) {
+  return new Intl.DateTimeFormat("ko-KR", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  }).format(dateFromKey(dateKey));
+}
+
+function splitTodoLines(body: string) {
+  return body
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+function getTodoCheckKey(widgetId: string, dateKey: string, line: string, index: number) {
+  return `${widgetId}:${dateKey}:${index}:${line}`;
+}
+
 export function PersonalMemoBoard() {
   const boardRef = useRef<HTMLDivElement | null>(null);
   const interactionRef = useRef<InteractionState | null>(null);
   const hasHydratedRef = useRef(false);
   const saveTimerRef = useRef<number | null>(null);
   const widgetsRef = useRef<Widget[]>(initialWidgets);
-  const openInventoryWidgetIdRef = useRef<string | null>("link-stack");
+  const openInventoryWidgetIdRef = useRef<string | null>(null);
   const [theme, setTheme] = useState<ThemeMode>("cork");
   const [widgets, setWidgets] = useState<Widget[]>(initialWidgets);
+  const [stackedGrid, setStackedGrid] = useState<StackedGridState>(createEmptyStackedGridState);
   const [activeWidgetId, setActiveWidgetId] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState("Starter board loaded.");
   const [now, setNow] = useState<Date | null>(null);
   const [boardWidth, setBoardWidth] = useState(BOARD_BASE_WIDTH);
   const [openPanel, setOpenPanel] = useState<"theme" | "widgets" | null>(null);
   const [activeSettingsWidgetId, setActiveSettingsWidgetId] = useState<string | null>(null);
+  const [stackedEditMode, setStackedEditMode] = useState(false);
+  const [stackedDragWidgetId, setStackedDragWidgetId] = useState<string | null>(null);
   const [settingsPopoverPlacement, setSettingsPopoverPlacement] = useState<PopoverPlacement | null>(null);
-  const [openInventoryWidgetId, setOpenInventoryWidgetId] = useState<string | null>("link-stack");
+  const [openInventoryWidgetId, setOpenInventoryWidgetId] = useState<string | null>(null);
+  const [openContentModalWidgetId, setOpenContentModalWidgetId] = useState<string | null>(null);
+  const [selectedTodoDate, setSelectedTodoDate] = useState(() => formatDateKey(new Date()));
+  const [todoCalendarMonth, setTodoCalendarMonth] = useState(() => formatMonthKey(new Date()));
+  const [todoCalendarOpen, setTodoCalendarOpen] = useState(false);
+  const [todoChecks, setTodoChecks] = useState<Record<string, boolean>>({});
+  const [todoListsByDate, setTodoListsByDate] = useState<Record<string, Record<string, string[]>>>({});
+  const [newTodoText, setNewTodoText] = useState("");
   const [inventoryDrag, setInventoryDrag] = useState<InventoryDragState | null>(null);
   const [collectingLinkIds, setCollectingLinkIds] = useState<string[]>([]);
   const [placingWidgetType, setPlacingWidgetType] = useState<Widget["type"] | null>(null);
   const [placementPoint, setPlacementPoint] = useState<PlacementPoint | null>(null);
   const activeInventoryWidget = widgets.find((widget): widget is LinkGroupWidget => widget.id === openInventoryWidgetId && widget.type === "linkGroup") ?? null;
+  const activeContentModalWidget = widgets.find((widget): widget is NoteWidget => widget.id === openContentModalWidgetId && widget.type === "note") ?? null;
   const primaryInventoryWidget = activeInventoryWidget ?? widgets.find((widget): widget is LinkGroupWidget => widget.type === "linkGroup") ?? null;
 
   useEffect(() => {
@@ -994,18 +1627,33 @@ export function PersonalMemoBoard() {
   }, [widgets]);
 
   useEffect(() => {
+    setStackedGrid((currentGrid) => normalizeStoredStackedGrid(widgets, currentGrid));
+  }, [widgets]);
+
+  useEffect(() => {
     openInventoryWidgetIdRef.current = openInventoryWidgetId;
   }, [openInventoryWidgetId]);
 
   useEffect(() => {
-    const saved = window.localStorage.getItem(STORAGE_KEY) ?? window.localStorage.getItem("personal-memo-board/v7");
+    const saved =
+      window.localStorage.getItem(STORAGE_KEY) ??
+      window.localStorage.getItem("personal-memo-board/v11") ??
+      window.localStorage.getItem("personal-memo-board/v7");
     if (saved) {
       try {
         const parsed = JSON.parse(saved) as StoredState;
         if (isThemeMode(parsed.theme) && parsed.widgets) {
           startTransition(() => {
             setTheme(parsed.theme);
-            setWidgets(normalizeStoredWidgets(parsed.widgets));
+            const normalizedWidgets = normalizeStoredWidgets(parsed.widgets);
+            setWidgets(normalizedWidgets);
+            setStackedGrid(normalizeStoredStackedGrid(normalizedWidgets, parsed.stackedGrid, parsed.stackedLayout));
+            setTodoChecks(parsed.todoChecks && typeof parsed.todoChecks === "object" ? parsed.todoChecks : {});
+            setTodoListsByDate(parsed.todoListsByDate && typeof parsed.todoListsByDate === "object" ? parsed.todoListsByDate : {});
+            if (isDateKey(parsed.selectedTodoDate)) {
+              setSelectedTodoDate(parsed.selectedTodoDate);
+              setTodoCalendarMonth(formatMonthKey(dateFromKey(parsed.selectedTodoDate)));
+            }
             setSaveStatus("Loaded your saved board.");
           });
         }
@@ -1063,6 +1711,10 @@ export function PersonalMemoBoard() {
       JSON.stringify({
         theme,
         widgets,
+        stackedGrid,
+        todoChecks,
+        todoListsByDate,
+        selectedTodoDate,
       } satisfies StoredState),
     );
     setSaveStatus("Saved locally.");
@@ -1074,7 +1726,7 @@ export function PersonalMemoBoard() {
     saveTimerRef.current = window.setTimeout(() => {
       setSaveStatus("All changes saved locally.");
     }, 1200);
-  }, [theme, widgets]);
+  }, [selectedTodoDate, stackedGrid, theme, todoChecks, todoListsByDate, widgets]);
 
   useEffect(() => {
     const handlePointerMove = (event: PointerEvent) => {
@@ -1369,6 +2021,9 @@ export function PersonalMemoBoard() {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setActiveSettingsWidgetId(null);
+        setStackedEditMode(false);
+        setStackedDragWidgetId(null);
+        setOpenContentModalWidgetId(null);
       }
     };
 
@@ -1434,9 +2089,92 @@ export function PersonalMemoBoard() {
     );
   }
 
+  function getTodoLines(widget: NoteWidget, dateKey = selectedTodoDate) {
+    const storedLines = todoListsByDate[widget.id]?.[dateKey];
+
+    if (storedLines) {
+      return storedLines;
+    }
+
+    return dateKey === todoTodayKey ? splitTodoLines(widget.body) : [];
+  }
+
+  function replaceTodoLines(widget: NoteWidget, dateKey: string, nextLines: string[]) {
+    setTodoListsByDate((currentLists) => ({
+      ...currentLists,
+      [widget.id]: {
+        ...(currentLists[widget.id] ?? {}),
+        [dateKey]: nextLines,
+      },
+    }));
+
+    if (dateKey === todoTodayKey) {
+      updateWidget(widget.id, (currentWidget) => {
+        if (currentWidget.type !== "note") {
+          return currentWidget;
+        }
+
+        return {
+          ...currentWidget,
+          body: nextLines.join("\n"),
+        };
+      });
+    }
+  }
+
+  function addTodoItem(widget: NoteWidget) {
+    const nextItem = newTodoText.trim();
+
+    if (!nextItem) {
+      return;
+    }
+
+    replaceTodoLines(widget, selectedTodoDate, [...getTodoLines(widget), nextItem]);
+    setNewTodoText("");
+  }
+
+  function selectTodoDate(dateKey: string) {
+    setSelectedTodoDate(dateKey);
+    setTodoCalendarMonth(formatMonthKey(dateFromKey(dateKey)));
+    setTodoCalendarOpen(false);
+    setNewTodoText("");
+  }
+
+  function closeTodoModal() {
+    setOpenContentModalWidgetId(null);
+    setTodoCalendarOpen(false);
+    setNewTodoText("");
+  }
+
+  function reorderStackedWidget(draggedWidgetId: string, targetWidgetId: string) {
+    if (!isStackedLayout) {
+      return;
+    }
+
+    setStackedGrid((currentGrid) => reorderStackedGridState(widgetsRef.current, currentGrid, draggedWidgetId, targetWidgetId));
+  }
+
+  function setStackedWidgetSpan(widgetId: string, colSpan: GridSpanValue, rowSpan: GridSpanValue) {
+    if (!isStackedLayout) {
+      return;
+    }
+
+    setStackedGrid((currentGrid) =>
+      resizeStackedGridWidget(widgetsRef.current, currentGrid, widgetId, {
+        colSpan,
+        rowSpan: clampStackedRowSpan(rowSpan),
+      }),
+    );
+  }
+
   function removeWidget(widgetId: string) {
     setWidgets((currentWidgets) => currentWidgets.filter((widget) => widget.id !== widgetId));
     setActiveSettingsWidgetId((currentWidgetId) => (currentWidgetId === widgetId ? null : currentWidgetId));
+    setOpenContentModalWidgetId((currentWidgetId) => (currentWidgetId === widgetId ? null : currentWidgetId));
+    setTodoListsByDate((currentLists) => {
+      const { [widgetId]: _removed, ...remainingLists } = currentLists;
+      return remainingLists;
+    });
   }
 
   function addWidget(type: Widget["type"]) {
@@ -1709,15 +2447,25 @@ export function PersonalMemoBoard() {
   }
 
   const isStackedLayout = boardWidth <= BOARD_STACK_BREAKPOINT;
+  useEffect(() => {
+    if (!isStackedLayout) {
+      setStackedEditMode(false);
+      setStackedDragWidgetId(null);
+    }
+  }, [isStackedLayout]);
   const boardScale = isStackedLayout ? 1 : Math.min(1, boardWidth / BOARD_BASE_WIDTH);
   const boardHeight = Math.max(720, ...widgets.map((widget) => widget.y + widget.height + 48)) * boardScale;
   const displayNow = now ?? new Date(0);
   const isClockLive = now !== null;
+  const resolvedStackedGrid = isStackedLayout ? normalizeStoredStackedGrid(widgets, stackedGrid) : stackedGrid;
+  const stackedGridOrder = isStackedLayout ? getOrderFromStackedGrid(widgets, resolvedStackedGrid) : [];
   const headerDate = new Intl.DateTimeFormat("ko-KR", {
     weekday: "long",
     month: "long",
     day: "numeric",
   }).format(displayNow);
+  const todoTodayKey = formatDateKey(now ?? new Date());
+  const selectedTodoDateLabel = formatTodoDateLabel(selectedTodoDate);
   const statusLabel = compactStatusLabel(saveStatus);
   const placementSize = placingWidgetType ? getWidgetStarterSize(placingWidgetType) : null;
   const activeSettingsWidget = widgets.find((widget) => widget.id === activeSettingsWidgetId) ?? null;
@@ -1736,6 +2484,504 @@ export function PersonalMemoBoard() {
           height: (activeInventoryWidget.inventoryHeight ?? 280) * boardScale,
         }
       : undefined;
+  const renderWidget = (widget: Widget, extraClassName?: string) => {
+    const stackedPlacement = isStackedLayout ? resolvedStackedGrid.placements[widget.id] ?? null : null;
+    const stackedOrderIndex = isStackedLayout ? stackedGridOrder.indexOf(widget.id) : -1;
+    const canReorderInStack = stackedOrderIndex >= 0;
+    const canDragInStack = canReorderInStack && stackedEditMode;
+    const stackedVariant = stackedPlacement ? getStackedVariant(stackedPlacement) : null;
+    const stackedSpanClass = stackedPlacement ? styles[`stackedSpan${stackedPlacement.colSpan}x${stackedPlacement.rowSpan}`] : "";
+    const stackedContentTier = getStackedContentTier(stackedPlacement);
+    const stackedTierClass = isStackedLayout ? styles[`stackedTier${stackedContentTier[0].toUpperCase()}${stackedContentTier.slice(1)}`] : "";
+    const visibleItemCount = getVisibleItemCount(stackedPlacement, stackedContentTier);
+    const isMicroSpan = stackedPlacement?.colSpan === 1 && stackedPlacement.rowSpan === 1;
+    const isShortSpan = stackedPlacement?.rowSpan === 1;
+    const isNarrowSpan = stackedPlacement?.colSpan === 1;
+    const noteTodoLines = widget.type === "note" ? getTodoLines(widget) : [];
+    const motionSeed = hashString(widget.id);
+    const widgetClassName = [
+      styles.widget,
+      activeWidgetId === widget.id ? styles.widgetActive : "",
+      widget.type === "note" ? styles[`noteTone${widget.noteTone[0].toUpperCase()}${widget.noteTone.slice(1)}`] : "",
+      widget.type === "note" ? styles.widgetNote : "",
+      widget.type === "markdown" ? styles.widgetMarkdown : "",
+      widget.type === "clock" ? styles.widgetClockShell : "",
+      widget.type === "weather" ? styles.widgetWeatherShell : "",
+      widget.type === "linkGroup" ? styles.widgetLinkGroupShell : "",
+      widget.type === "link" ? styles.widgetLinkShell : "",
+      stackedEditMode && canReorderInStack ? styles.widgetEditableMode : "",
+      stackedVariant ? styles[`stackedVariant${stackedVariant.size[0].toUpperCase()}${stackedVariant.size.slice(1)}`] : "",
+      stackedVariant ? styles[`stackedShape${stackedVariant.shape[0].toUpperCase()}${stackedVariant.shape.slice(1)}`] : "",
+      stackedTierClass,
+      stackedSpanClass,
+      stackedDragWidgetId === widget.id ? styles.widgetDragging : "",
+      extraClassName ?? "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    const renderedMinimumSize = getRenderedMinimumSize(widget, boardScale);
+    const widgetStyle: CSSProperties | undefined = isStackedLayout
+      ? stackedPlacement
+        ? {
+            gridColumn: `${stackedPlacement.colStart} / span ${stackedPlacement.colSpan}`,
+            gridRow: `${stackedPlacement.rowStart} / span ${stackedPlacement.rowSpan}`,
+            ["--widget-bob-offset" as string]: `${3 + (motionSeed % 3)}px`,
+            ["--widget-bob-duration" as string]: `${1.18 + (motionSeed % 5) * 0.08}s`,
+            ["--widget-bob-delay" as string]: `${(motionSeed % 7) * 0.06}s`,
+          }
+        : undefined
+      : {
+          left: widget.x * boardScale,
+          top: widget.y * boardScale,
+          width: widget.width * boardScale,
+          height: widget.height * boardScale,
+          minWidth: renderedMinimumSize.width,
+          minHeight: renderedMinimumSize.height,
+        };
+    if (widget.type === "link") {
+      const faviconUrl = getFaviconUrl(widget.url);
+
+      return (
+        <article
+          className={`${widgetClassName} ${styles.linkWidget} ${collectingLinkIds.includes(widget.id) ? styles.linkWidgetCollecting : ""}`}
+          key={widget.id}
+          onDoubleClick={() => window.open(widget.url, "_blank", "noopener,noreferrer")}
+          onPointerDown={(event) => beginInteraction(widget, "move", event)}
+          style={widgetStyle}
+          title={`${widget.label} · ${getHostLabel(widget.url)}`}
+        >
+          <a
+            aria-label={`Open ${widget.label}`}
+            className={styles.singleLinkBody}
+            href={widget.url}
+            rel="noreferrer"
+            target="_blank"
+            title={`${widget.label} · ${getHostLabel(widget.url)}`}
+          >
+            <span className={`${styles.linkMark} ${styles.linkMarkLarge} ${styles[`linkTone${widget.tone[0].toUpperCase()}${widget.tone.slice(1)}`]}`}>
+              <span className={styles.linkFallbackMark}>{widget.mark}</span>
+              {faviconUrl ? (
+                <img
+                  alt=""
+                  className={styles.linkFavicon}
+                  onError={(event) => {
+                    event.currentTarget.style.display = "none";
+                  }}
+                  src={faviconUrl}
+                />
+              ) : null}
+            </span>
+            <span className={styles.singleLinkLabel}>{widget.label}</span>
+            <span className={styles.singleLinkHost}>{getHostLabel(widget.url)}</span>
+          </a>
+        </article>
+      );
+    }
+
+    if (widget.type === "linkGroup") {
+      if (isStackedLayout) {
+        return (
+          <article
+            className={[
+              styles.widget,
+              styles.widgetLinkGroupShell,
+              styles.linkGroupWidget,
+              stackedEditMode && canReorderInStack ? styles.widgetEditableMode : "",
+              stackedVariant ? styles[`stackedVariant${stackedVariant.size[0].toUpperCase()}${stackedVariant.size.slice(1)}`] : "",
+              stackedVariant ? styles[`stackedShape${stackedVariant.shape[0].toUpperCase()}${stackedVariant.shape.slice(1)}`] : "",
+              stackedTierClass,
+              stackedSpanClass,
+              stackedDragWidgetId === widget.id ? styles.widgetDragging : "",
+              extraClassName ?? "",
+            ]
+              .filter(Boolean)
+              .join(" ")}
+            draggable={canDragInStack}
+            key={widget.id}
+            onDragOver={(event) => {
+              if (!canDragInStack || !stackedDragWidgetId || stackedDragWidgetId === widget.id) {
+                return;
+              }
+
+              event.preventDefault();
+              reorderStackedWidget(stackedDragWidgetId, widget.id);
+            }}
+            onDrop={(event) => {
+              if (!canDragInStack || !stackedDragWidgetId || stackedDragWidgetId === widget.id) {
+                return;
+              }
+
+              event.preventDefault();
+              setStackedDragWidgetId(null);
+            }}
+            onDragEnd={() => {
+              setStackedDragWidgetId(null);
+            }}
+            onDragStart={(event) => {
+              if (!canDragInStack) {
+                event.preventDefault();
+                return;
+              }
+
+              event.dataTransfer.effectAllowed = "move";
+              event.dataTransfer.setData("text/plain", widget.id);
+              setStackedDragWidgetId(widget.id);
+            }}
+            style={widgetStyle}
+          >
+            <button
+              className={styles.linkGroupBody}
+              data-settings-trigger="true"
+              onClick={() => {
+                setOpenContentModalWidgetId(null);
+                setOpenInventoryWidgetId((currentWidgetId) => (currentWidgetId === widget.id ? null : widget.id));
+              }}
+              type="button"
+            >
+              <span className={styles.clipMark} aria-hidden="true">
+                <Icon className={styles.clipIcon} name="clip" />
+              </span>
+            </button>
+          </article>
+        );
+      }
+
+      return (
+        <article className={`${widgetClassName} ${styles.linkGroupWidget}`} key={widget.id} style={widgetStyle}>
+          <button
+            className={styles.linkGroupBody}
+            data-settings-trigger="true"
+            onClick={() => setOpenInventoryWidgetId((currentWidgetId) => (currentWidgetId === widget.id ? null : widget.id))}
+            type="button"
+          >
+            <span className={styles.clipMark} aria-hidden="true">
+              <Icon className={styles.clipIcon} name="clip" />
+              <span className={styles.linkCountBadge}>{widget.links.length}</span>
+            </span>
+          </button>
+        </article>
+      );
+    }
+
+    return (
+      <article
+        className={widgetClassName}
+        draggable={canDragInStack}
+        key={widget.id}
+        onPointerDown={(event) => {
+          if (isStackedLayout) {
+            return;
+          }
+
+          const target = event.target;
+
+          if (target instanceof HTMLElement && target.closest("button, a, input, textarea, select, [data-settings-trigger='true']")) {
+            return;
+          }
+
+          beginInteraction(widget, "move", event);
+        }}
+        onDragOver={(event) => {
+          if (!canDragInStack || !stackedDragWidgetId || stackedDragWidgetId === widget.id) {
+            return;
+          }
+
+          event.preventDefault();
+          reorderStackedWidget(stackedDragWidgetId, widget.id);
+        }}
+        onDrop={(event) => {
+          if (!canDragInStack || !stackedDragWidgetId || stackedDragWidgetId === widget.id) {
+            return;
+          }
+
+          event.preventDefault();
+          setStackedDragWidgetId(null);
+        }}
+        onDragEnd={() => {
+          setStackedDragWidgetId(null);
+        }}
+        onDragStart={(event) => {
+          if (!canDragInStack) {
+            event.preventDefault();
+            return;
+          }
+
+          event.dataTransfer.effectAllowed = "move";
+          event.dataTransfer.setData("text/plain", widget.id);
+          setStackedDragWidgetId(widget.id);
+        }}
+        style={widgetStyle}
+      >
+        <header
+          className={`${styles.widgetHeader} ${styles.widgetHeaderBare} ${isStackedLayout ? styles.widgetHeaderStatic : ""} ${stackedEditMode && canReorderInStack ? styles.widgetHeaderEditable : ""}`}
+          onPointerDown={(event) => {
+            if (!isStackedLayout) {
+              beginInteraction(widget, "move", event);
+            }
+          }}
+        >
+          <div className={styles.widgetActions} onPointerDown={(event) => event.stopPropagation()}>
+            {widget.type === "note" ? (
+              <button
+                aria-label="Open note settings"
+                className={activeSettingsWidgetId === widget.id ? styles.iconButtonActive : styles.iconButton}
+                data-settings-trigger="true"
+                onClick={(event) => openSettingsForWidget(widget.id, event)}
+                type="button"
+                >
+                <Icon className={styles.iconSvg} name="settings" />
+              </button>
+            ) : null}
+
+            {widget.type === "clock" || widget.type === "weather" ? (
+              <button
+                aria-label="Configure widget"
+                className={activeSettingsWidgetId === widget.id ? styles.iconButtonActive : styles.iconButton}
+                data-settings-trigger="true"
+                onClick={(event) => openSettingsForWidget(widget.id, event)}
+                type="button"
+              >
+                <Icon className={styles.iconSvg} name="settings" />
+              </button>
+            ) : null}
+
+            {widget.type === "markdown" && isStackedLayout ? (
+              <button
+                aria-label="Configure widget"
+                className={activeSettingsWidgetId === widget.id ? styles.iconButtonActive : styles.iconButton}
+                data-settings-trigger="true"
+                onClick={(event) => openSettingsForWidget(widget.id, event)}
+                type="button"
+                >
+                <Icon className={styles.iconSvg} name="settings" />
+              </button>
+            ) : null}
+
+          </div>
+        </header>
+
+        <div className={styles.widgetBody}>
+          {widget.type === "note" ? (
+            <div
+              className={`${styles.noteBody} ${isStackedLayout ? styles.noteBodyInteractive : ""} ${stackedVariant?.size === "compact" ? styles.noteBodyCompact : ""} ${stackedVariant?.size === "large" ? styles.noteBodyLarge : ""}`}
+              onClick={(event) => {
+                if (!isStackedLayout) {
+                  return;
+                }
+
+                const target = event.target;
+
+                if (target instanceof HTMLElement && target.closest("button, input, textarea, select, a")) {
+                  return;
+                }
+
+                setOpenInventoryWidgetId(null);
+                setOpenContentModalWidgetId(widget.id);
+                setTodoCalendarOpen(false);
+              }}
+            >
+              <textarea
+                className={styles.noteTextarea}
+                onChange={(event) =>
+                  replaceTodoLines(widget, selectedTodoDate, splitTodoLines(event.target.value))
+                }
+                value={noteTodoLines.join("\n")}
+              />
+              {isMicroSpan ? (
+                <button
+                  aria-label={`${widget.title} 전체 보기`}
+                  className={styles.noteMicroButton}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setOpenInventoryWidgetId(null);
+                    setOpenContentModalWidgetId(widget.id);
+                    setTodoCalendarOpen(false);
+                  }}
+                  type="button"
+                >
+                  <span className={styles.noteMicroKicker}>{selectedTodoDateLabel}</span>
+                  <span className={styles.noteMicroTitle}>ToDo 리스트</span>
+                  <span className={styles.noteMicroHint}>탭해서 확인</span>
+                </button>
+              ) : (
+                <div className={styles.notePreview}>
+                  <button
+                    className={styles.noteDateButton}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setOpenInventoryWidgetId(null);
+                      setOpenContentModalWidgetId(widget.id);
+                      setTodoCalendarOpen(true);
+                    }}
+                    type="button"
+                  >
+                    {selectedTodoDateLabel}
+                  </button>
+                  <div className={styles.noteChecklist} aria-hidden="true">
+                    {noteTodoLines
+                    .slice(0, visibleItemCount)
+                    .map((line) => (
+                    <span className={styles.noteCheckRow} key={line}>
+                      <span className={styles.noteBox} />
+                      <span>{line}</span>
+                    </span>
+                  ))}
+                    {noteTodoLines.length === 0 ? <span className={styles.noteEmptyHint}>이 날짜의 ToDo가 없어요.</span> : null}
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : null}
+
+          {widget.type === "markdown" ? (
+            <div className={`${styles.markdownWidget} ${stackedVariant?.size === "compact" ? styles.markdownWidgetCompact : ""} ${stackedVariant?.size === "large" ? styles.markdownWidgetLarge : ""}`}>
+              <textarea
+                className={styles.markdownTextarea}
+                onChange={(event) =>
+                  updateWidget(widget.id, (currentWidget) => {
+                    if (currentWidget.type !== "markdown") {
+                      return currentWidget;
+                    }
+
+                    return {
+                      ...currentWidget,
+                      source: event.target.value,
+                    };
+                  })
+                }
+                value={widget.source}
+              />
+              {isMicroSpan ? (
+                <p className={styles.markdownMicroText}>{getPlainPreviewLines(widget.source)[0]}</p>
+              ) : (
+                <div className={styles.markdownPreview}>
+                  <MiniMarkdown
+                    source={
+                      isShortSpan
+                        ? getPlainPreviewLines(widget.source).slice(0, visibleItemCount).join("\n")
+                        : stackedVariant?.size === "compact"
+                          ? getPlainPreviewLines(widget.source).slice(0, visibleItemCount).join("\n")
+                          : stackedVariant?.size === "medium"
+                            ? widget.source.split("\n").slice(0, visibleItemCount + 1).join("\n")
+                            : widget.source
+                    }
+                  />
+                </div>
+              )}
+            </div>
+          ) : null}
+
+          {widget.type === "clock" ? (
+            (() => {
+              const widgetClock = formatClock(displayNow, widget.timezone);
+              const clockLayoutMode = getClockLayoutMode(widget.view, stackedPlacement, isStackedLayout);
+              const clockClassSuffix = clockLayoutMode === "analogOnly" ? "AnalogOnly" : `${clockLayoutMode[0].toUpperCase()}${clockLayoutMode.slice(1)}`;
+              const shouldRenderAnalogClock = clockLayoutMode === "analog" || clockLayoutMode === "analogOnly";
+              const shouldRenderDigitalClock = clockLayoutMode !== "analogOnly";
+              const analogClockDate = getAnalogClockDate(displayNow, widgetClock);
+
+              return (
+                <div
+                  className={`${styles.clockCard} ${styles[`clockCard${clockClassSuffix}`]} ${
+                    stackedVariant ? styles[`clockCard${stackedVariant.shape[0].toUpperCase()}${stackedVariant.shape.slice(1)}`] : ""
+                  }`}
+                >
+                  {shouldRenderAnalogClock ? (
+                    <div className={styles.analogClock} aria-hidden="true">
+                      <ReactClock
+                        className={styles.analogClockFace}
+                        hourHandLength={44}
+                        hourHandOppositeLength={8}
+                        hourHandWidth={3}
+                        hourMarksLength={7}
+                        hourMarksWidth={2}
+                        locale="ko-KR"
+                        minuteHandLength={64}
+                        minuteHandOppositeLength={10}
+                        minuteHandWidth={2}
+                        minuteMarksLength={3}
+                        minuteMarksWidth={1}
+                        renderNumbers={false}
+                        renderSecondHand={isClockLive}
+                        secondHandLength={72}
+                        secondHandOppositeLength={12}
+                        secondHandWidth={1}
+                        size="100%"
+                        value={isClockLive ? analogClockDate : null}
+                      />
+                    </div>
+                  ) : null}
+                  {shouldRenderDigitalClock ? (
+                    <div className={styles.digitalClock}>
+                      {stackedContentTier === "mini" || stackedContentTier === "detail" || clockLayoutMode === "analog" ? (
+                        <p className={styles.clockLocation}>{getClockZoneLabel(widget)}</p>
+                      ) : null}
+                      <strong className={styles.clockTime}>{widgetClock.time}</strong>
+                      {isStackedLayout && stackedContentTier === "detail" && clockLayoutMode === "analog" ? <p className={styles.clockCaption}>{widget.caption}</p> : null}
+                    </div>
+                  ) : null}
+                  {shouldRenderDigitalClock && (stackedContentTier === "summary" || stackedContentTier === "detail") ? <p className={styles.clockDate}>{widgetClock.date}</p> : null}
+                </div>
+              );
+            })()
+          ) : null}
+
+          {widget.type === "weather" ? (
+            <div
+              className={`${styles.weatherCard} ${styles[`weatherCard${(widget.view ?? "summary")[0].toUpperCase()}${(widget.view ?? "summary").slice(1)}`]} ${
+                stackedVariant ? styles[`weatherCard${stackedVariant.shape[0].toUpperCase()}${stackedVariant.shape.slice(1)}`] : ""
+              } ${stackedVariant?.size === "compact" ? styles.weatherCardCompactVariant : ""}`}
+            >
+              <div className={styles.weatherTopline}>
+                {stackedContentTier !== "glance" ? (
+                  <div className={styles.weatherIdentity}>
+                    {(widget.view ?? "summary") !== "compact" && stackedContentTier !== "mini" && !isNarrowSpan ? (
+                      <div className={styles.weatherIcon} aria-hidden="true">
+                        <span className={styles.weatherSun} />
+                        <span className={styles.weatherCloud} />
+                      </div>
+                    ) : null}
+                    <div className={styles.weatherCopy}>
+                      <p className={styles.weatherLocation}>{widget.location}</p>
+                      {stackedContentTier === "summary" || stackedContentTier === "detail" ? <p className={styles.weatherCondition}>{widget.condition}</p> : null}
+                    </div>
+                  </div>
+                ) : null}
+                <div className={styles.weatherMetric}>
+                  <strong className={styles.weatherTemp}>{widget.temperature}</strong>
+                </div>
+              </div>
+              {(widget.view ?? "summary") !== "compact" && (stackedContentTier === "summary" || stackedContentTier === "detail") && !isShortSpan ? (
+                <div className={styles.weatherMetaRow}>
+                  <div className={styles.weatherRange}>
+                    <span>H {widget.high}</span>
+                    <span>L {widget.low}</span>
+                  </div>
+                  {stackedContentTier === "detail" ? <p className={styles.weatherNote}>{widget.note}</p> : null}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+
+        <button
+          aria-label="Resize widget"
+          className={`${styles.resizeHandle} ${isStackedLayout ? styles.resizeHandleHidden : ""}`}
+          onPointerDown={(event) => {
+            event.stopPropagation();
+            beginInteraction(widget, "resize", event);
+          }}
+          type="button"
+        />
+      </article>
+    );
+  };
+  const stackedGridWidgets = isStackedLayout
+    ? stackedGridOrder
+        .map((widgetId) => widgets.find((widget) => widget.id === widgetId) ?? null)
+        .filter((widget): widget is Widget => widget !== null && widget.type !== "link")
+    : [];
+  const stackedLinkWidgets = isStackedLayout ? widgets.filter((widget): widget is LinkWidget => widget.type === "link") : [];
 
   return (
     <main className={`${styles.page} ${themeClassName(theme)}`}>
@@ -1749,6 +2995,20 @@ export function PersonalMemoBoard() {
         </div>
 
         <div className={styles.themeDock}>
+          {isStackedLayout ? (
+            <button
+              aria-pressed={stackedEditMode}
+              className={stackedEditMode ? styles.themeButtonActive : styles.themeButton}
+              onClick={() => {
+                setStackedEditMode((currentValue) => !currentValue);
+                setStackedDragWidgetId(null);
+              }}
+              type="button"
+            >
+              <Icon className={styles.controlIcon} name="layout" />
+              <span className={styles.themeButtonLabel}>Edit</span>
+            </button>
+          ) : null}
           <button
             aria-expanded={openPanel === "theme"}
             aria-label="Open theme chooser"
@@ -1766,21 +3026,29 @@ export function PersonalMemoBoard() {
           {openPanel === "theme" ? (
             <section className={styles.themePanel}>
               <div className={styles.controlSection}>
-                <div className={styles.segmentedControl}>
-                  {themeModes.map((mode) => (
+                <div className={styles.themeGrid}>
+                  {themeOptions.map((option) => (
                     <button
-                      className={mode === theme ? styles.segmentActive : styles.segment}
-                      key={mode}
+                      className={option.mode === theme ? styles.themeCardActive : styles.themeCard}
+                      key={option.mode}
                       onClick={() => {
                         startTransition(() => {
-                          setTheme(mode);
+                          setTheme(option.mode);
                         });
                         setOpenPanel(null);
                       }}
                       type="button"
                     >
-                      <Icon className={styles.pillIcon} name="theme" />
-                      {themeLabels[mode]}
+                      <span className={styles.themePreview} aria-hidden="true">
+                        {option.swatches.map((swatch) => (
+                          <span className={styles.themeSwatch} key={swatch} style={{ background: swatch }} />
+                        ))}
+                      </span>
+                      <span className={styles.themeCardCopy}>
+                        <span className={styles.themeCardEyebrow}>{option.eyebrow}</span>
+                        <span className={styles.themeCardTitle}>{option.label}</span>
+                        <span>{option.description}</span>
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -1798,6 +3066,12 @@ export function PersonalMemoBoard() {
       <section className={styles.boardFrame}>
         <div
           className={`${styles.board} ${isStackedLayout ? styles.boardStacked : ""}`}
+          onPointerDown={(event) => {
+            if (isStackedLayout && stackedEditMode && event.target === event.currentTarget) {
+              setStackedEditMode(false);
+              setStackedDragWidgetId(null);
+            }
+          }}
           ref={boardRef}
           style={{
             minHeight: isStackedLayout ? undefined : `max(${Math.round(boardHeight)}px, 100dvh)`,
@@ -1826,265 +3100,19 @@ export function PersonalMemoBoard() {
             </div>
           ) : null}
 
-          {widgets.map((widget) => {
-            const widgetClassName = `${styles.widget} ${activeWidgetId === widget.id ? styles.widgetActive : ""} ${
-              widget.type === "note" ? styles[`noteTone${widget.noteTone[0].toUpperCase()}${widget.noteTone.slice(1)}`] : ""
-            }`;
-            const renderedMinimumSize = getRenderedMinimumSize(widget, boardScale);
-            const widgetStyle = isStackedLayout
-              ? undefined
-              : {
-                  left: widget.x * boardScale,
-                  top: widget.y * boardScale,
-                  width: widget.width * boardScale,
-                  height: widget.height * boardScale,
-                  minWidth: renderedMinimumSize.width,
-                  minHeight: renderedMinimumSize.height,
-                };
+          {isStackedLayout ? (
+            <>
+              {stackedGridWidgets.map((widget) => renderWidget(widget))}
 
-            if (widget.type === "link") {
-              const faviconUrl = getFaviconUrl(widget.url);
-
-              return (
-                <article
-                  className={`${widgetClassName} ${styles.linkWidget} ${collectingLinkIds.includes(widget.id) ? styles.linkWidgetCollecting : ""}`}
-                  key={widget.id}
-                  onDoubleClick={() => window.open(widget.url, "_blank", "noopener,noreferrer")}
-                  onPointerDown={(event) => beginInteraction(widget, "move", event)}
-                  style={widgetStyle}
-                  title={`${widget.label} · ${getHostLabel(widget.url)}`}
-                >
-                  <a
-                    aria-label={`Open ${widget.label}`}
-                    className={styles.singleLinkBody}
-                    href={widget.url}
-                    rel="noreferrer"
-                    target="_blank"
-                    title={`${widget.label} · ${getHostLabel(widget.url)}`}
-                  >
-                    <span className={`${styles.linkMark} ${styles.linkMarkLarge} ${styles[`linkTone${widget.tone[0].toUpperCase()}${widget.tone.slice(1)}`]}`}>
-                      <span className={styles.linkFallbackMark}>{widget.mark}</span>
-                      {faviconUrl ? (
-                        <img
-                          alt=""
-                          className={styles.linkFavicon}
-                          onError={(event) => {
-                            event.currentTarget.style.display = "none";
-                          }}
-                          src={faviconUrl}
-                        />
-                      ) : null}
-                    </span>
-                    <span className={styles.singleLinkLabel}>{widget.label}</span>
-                    <span className={styles.singleLinkHost}>{getHostLabel(widget.url)}</span>
-                  </a>
-                </article>
-              );
-            }
-
-            if (widget.type === "linkGroup") {
-              return (
-                <article className={`${widgetClassName} ${styles.linkGroupWidget}`} key={widget.id} style={widgetStyle}>
-                  <button
-                    className={styles.linkGroupBody}
-                    data-settings-trigger="true"
-                    onClick={() => setOpenInventoryWidgetId((currentWidgetId) => (currentWidgetId === widget.id ? null : widget.id))}
-                    type="button"
-                  >
-                    <span className={styles.clipMark} aria-hidden="true">
-                      <Icon className={styles.clipIcon} name="clip" />
-                      <span className={styles.linkCountBadge}>{widget.links.length}</span>
-                    </span>
-                  </button>
-                </article>
-              );
-            }
-
-            return (
-              <article className={widgetClassName} key={widget.id} style={widgetStyle}>
-              <header
-                className={`${styles.widgetHeader} ${isStackedLayout ? styles.widgetHeaderStatic : ""}`}
-                onPointerDown={(event) => beginInteraction(widget, "move", event)}
-              >
-                <input
-                  aria-label="Widget title"
-                  className={styles.widgetTitleInput}
-                  onChange={(event) =>
-                    updateWidget(widget.id, (currentWidget) => ({
-                      ...currentWidget,
-                      title: event.target.value,
-                    }))
-                  }
-                  value={widget.title}
-                />
-                <div className={styles.widgetActions} onPointerDown={(event) => event.stopPropagation()}>
-                  {widget.type === "note" ? (
-                    <button
-                      aria-label="Open note settings"
-                      className={activeSettingsWidgetId === widget.id ? styles.iconButtonActive : styles.iconButton}
-                      data-settings-trigger="true"
-                      onClick={(event) => openSettingsForWidget(widget.id, event)}
-                      type="button"
-                    >
-                      <Icon className={styles.iconSvg} name="palette" />
-                    </button>
-                  ) : null}
-
-                  {widget.type === "clock" || widget.type === "weather" ? (
-                    <button
-                      aria-label="Configure widget"
-                      className={activeSettingsWidgetId === widget.id ? styles.iconButtonActive : styles.iconButton}
-                      data-settings-trigger="true"
-                      onClick={(event) => openSettingsForWidget(widget.id, event)}
-                      type="button"
-                    >
-                      <Icon className={styles.iconSvg} name="settings" />
-                    </button>
-                  ) : null}
-
-                  <button
-                    aria-label="Remove widget"
-                    className={styles.iconButton}
-                    onClick={() => removeWidget(widget.id)}
-                    type="button"
-                  >
-                    <Icon className={styles.iconSvg} name="trash" />
-                  </button>
+              {stackedLinkWidgets.length > 0 ? (
+                <div className={styles.stackedCompactRail}>
+                  {stackedLinkWidgets.map((widget) => renderWidget(widget))}
                 </div>
-              </header>
-
-              <div className={styles.widgetBody}>
-                {widget.type === "note" ? (
-                  <div className={styles.noteBody}>
-                    <textarea
-                      className={styles.noteTextarea}
-                      onChange={(event) =>
-                        updateWidget(widget.id, (currentWidget) => {
-                          if (currentWidget.type !== "note") {
-                            return currentWidget;
-                          }
-
-                          return {
-                            ...currentWidget,
-                            body: event.target.value,
-                          };
-                        })
-                      }
-                      value={widget.body}
-                    />
-                    <div className={styles.noteChecklist} aria-hidden="true">
-                      {widget.body.split("\n").filter(Boolean).map((line) => (
-                        <span className={styles.noteCheckRow} key={line}>
-                          <span className={styles.noteBox} />
-                          <span>{line}</span>
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                ) : null}
-
-                {widget.type === "markdown" ? (
-                  <div className={styles.markdownWidget}>
-                    <textarea
-                      className={styles.markdownTextarea}
-                      onChange={(event) =>
-                        updateWidget(widget.id, (currentWidget) => {
-                          if (currentWidget.type !== "markdown") {
-                            return currentWidget;
-                          }
-
-                          return {
-                            ...currentWidget,
-                            source: event.target.value,
-                          };
-                        })
-                      }
-                      value={widget.source}
-                    />
-                    <div className={styles.markdownPreview}>
-                      <MiniMarkdown source={widget.source} />
-                    </div>
-                  </div>
-                ) : null}
-
-                {widget.type === "clock" ? (
-                  (() => {
-                    const clockView = widget.view ?? "analog";
-                    const widgetClock = formatClock(displayNow, widget.timezone);
-                    const hourAngle = isClockLive ? ((widgetClock.hour % 12) + widgetClock.minute / 60) * 30 : 0;
-                    const minuteAngle = isClockLive ? widgetClock.minute * 6 : 0;
-                    const secondAngle = isClockLive ? widgetClock.second * 6 : 0;
-
-                    return (
-                      <div className={`${styles.clockCard} ${styles[`clockCard${clockView[0].toUpperCase()}${clockView.slice(1)}`]}`}>
-                        {clockView !== "digital" ? (
-                          <div className={styles.analogClock} aria-hidden="true">
-                            {Array.from({ length: 12 }, (_, index) => (
-                              <span
-                                className={styles.clockTick}
-                                key={index}
-                                style={{ transform: `rotate(${index * 30}deg) translateY(${clockView === "compact" ? "-2.7rem" : "-4.3rem"})` }}
-                              />
-                            ))}
-                            {isClockLive ? (
-                              <>
-                                <span className={styles.clockHandHour} style={{ transform: `rotate(${hourAngle}deg)` }} />
-                                <span className={styles.clockHandMinute} style={{ transform: `rotate(${minuteAngle}deg)` }} />
-                                <span className={styles.clockHandSecond} style={{ transform: `rotate(${secondAngle}deg)` }} />
-                                <span className={styles.clockPin} />
-                              </>
-                            ) : null}
-                          </div>
-                        ) : null}
-                        <div className={styles.digitalClock}>
-                          <p className={styles.clockLocation}>{getClockZoneLabel(widget)}</p>
-                          <strong className={styles.clockTime}>{widgetClock.time}</strong>
-                          {clockView !== "compact" ? <p className={styles.clockCaption}>{widget.caption}</p> : null}
-                        </div>
-                        <p className={styles.clockDate}>{widgetClock.date}</p>
-                      </div>
-                    );
-                  })()
-                ) : null}
-
-                {widget.type === "weather" ? (
-                  <div className={`${styles.weatherCard} ${styles[`weatherCard${(widget.view ?? "summary")[0].toUpperCase()}${(widget.view ?? "summary").slice(1)}`]}`}>
-                    <div className={styles.weatherHeader}>
-                      {(widget.view ?? "summary") !== "compact" ? (
-                        <div className={styles.weatherIcon} aria-hidden="true">
-                          <span className={styles.weatherSun} />
-                          <span className={styles.weatherCloud} />
-                        </div>
-                      ) : null}
-                      <div>
-                        <p className={styles.weatherLocation}>{widget.location}</p>
-                        <p className={styles.weatherCondition}>{widget.condition}</p>
-                      </div>
-                      <strong className={styles.weatherTemp}>{widget.temperature}</strong>
-                    </div>
-                    {(widget.view ?? "summary") !== "compact" ? (
-                      <div className={styles.weatherRange}>
-                        <span>H {widget.high}</span>
-                        <span>L {widget.low}</span>
-                      </div>
-                    ) : null}
-                    {(widget.view ?? "summary") === "detail" ? <p className={styles.weatherNote}>{widget.note}</p> : null}
-                  </div>
-                ) : null}
-              </div>
-
-              <button
-                aria-label="Resize widget"
-                className={`${styles.resizeHandle} ${isStackedLayout ? styles.resizeHandleHidden : ""}`}
-                onPointerDown={(event) => {
-                  event.stopPropagation();
-                  beginInteraction(widget, "resize", event);
-                }}
-                type="button"
-              />
-              </article>
-            );
-          })}
+              ) : null}
+            </>
+          ) : (
+            widgets.map((widget) => renderWidget(widget))
+          )}
 
           {activeInventoryWidget ? (
             <section className={styles.linkInventoryPanel} style={inventoryPanelStyle}>
@@ -2109,7 +3137,7 @@ export function PersonalMemoBoard() {
                     onClick={(event) => openSettingsForWidget(activeInventoryWidget.id, event)}
                     type="button"
                   >
-                    <Icon className={styles.iconSvg} name="edit" />
+                    <Icon className={styles.iconSvg} name="settings" />
                   </button>
                   <button
                     aria-label="Close link inventory"
@@ -2165,11 +3193,131 @@ export function PersonalMemoBoard() {
 
               <button
                 aria-label="Resize link inventory"
-                className={`${styles.resizeHandle} ${isStackedLayout ? styles.resizeHandleHidden : ""}`}
+                className={`${styles.resizeHandle} ${styles.inventoryResizeHandle} ${isStackedLayout ? styles.resizeHandleHidden : ""}`}
                 onPointerDown={(event) => beginInventoryResize(activeInventoryWidget, event)}
                 type="button"
               />
             </section>
+          ) : null}
+
+          {activeContentModalWidget ? (
+            <div className={styles.contentModalBackdrop} onPointerDown={closeTodoModal}>
+              <section
+                aria-labelledby="todo-modal-title"
+                aria-modal="true"
+                className={`${styles.linkInventoryPanel} ${styles.contentModalPanel} ${todoCalendarOpen ? styles.contentModalPanelWithCalendar : ""}`}
+                onPointerDown={(event) => event.stopPropagation()}
+                role="dialog"
+              >
+                <header className={styles.linkInventoryHeader}>
+                  <div>
+                    <button
+                      aria-expanded={todoCalendarOpen}
+                      className={styles.contentModalDateButton}
+                      onClick={() => setTodoCalendarOpen((isOpen) => !isOpen)}
+                      type="button"
+                    >
+                      {selectedTodoDateLabel}
+                    </button>
+                    <h2 id="todo-modal-title">ToDo 리스트</h2>
+                  </div>
+                  <div className={styles.inventoryActions}>
+                    <button
+                      aria-label="Close todo details"
+                      className={styles.miniIconButton}
+                      onClick={closeTodoModal}
+                      type="button"
+                    >
+                      <Icon className={styles.iconSvg} name="check" />
+                    </button>
+                  </div>
+                </header>
+
+                {todoCalendarOpen ? (
+                  <section className={styles.contentModalCalendarExpansion} aria-label="ToDo 날짜 선택">
+                    <button
+                      aria-label="Collapse date picker"
+                      className={styles.calendarCollapseButton}
+                      onClick={() => setTodoCalendarOpen(false)}
+                      type="button"
+                    >
+                      <Icon className={styles.iconSvg} name="collapse" />
+                    </button>
+                    <DayPicker
+                      aria-label="ToDo 날짜 선택"
+                      className={styles.todoDatePicker}
+                      fixedWeeks
+                      locale={ko}
+                      mode="single"
+                      modifiers={{
+                        hasTodo: (date) => getTodoLines(activeContentModalWidget, formatDateKey(date)).length > 0,
+                      }}
+                      modifiersClassNames={{
+                        hasTodo: styles.todoDateHasItems,
+                      }}
+                      month={monthFromKey(todoCalendarMonth)}
+                      navLayout="around"
+                      onMonthChange={(month) => setTodoCalendarMonth(formatMonthKey(month))}
+                      onSelect={(date) => {
+                        if (date) {
+                          selectTodoDate(formatDateKey(date));
+                        }
+                      }}
+                      selected={dateFromKey(selectedTodoDate)}
+                      showOutsideDays
+                      weekStartsOn={0}
+                    />
+                  </section>
+                ) : null}
+
+                <div className={styles.contentModalList}>
+                  {getTodoLines(activeContentModalWidget)
+                    .map((line, index) => {
+                      const todoKey = getTodoCheckKey(activeContentModalWidget.id, selectedTodoDate, line, index);
+                      const isChecked = todoChecks[todoKey] ?? false;
+
+                      return (
+                        <label className={styles.contentModalRow} key={todoKey}>
+                          <input
+                            checked={isChecked}
+                            className={styles.contentModalCheckbox}
+                            onChange={(event) =>
+                              setTodoChecks((currentChecks) => ({
+                                ...currentChecks,
+                                [todoKey]: event.target.checked,
+                              }))
+                            }
+                            type="checkbox"
+                          />
+                          <span className={styles.contentModalCheckmark} aria-hidden="true" />
+                          <span className={isChecked ? styles.contentModalTextDone : styles.contentModalText}>{line}</span>
+                        </label>
+                      );
+                    })}
+                  {getTodoLines(activeContentModalWidget).length === 0 ? (
+                    <p className={styles.contentModalEmpty}>이 날짜에는 아직 ToDo가 없어요.</p>
+                  ) : null}
+                </div>
+
+                <form
+                  className={styles.contentModalAddForm}
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    addTodoItem(activeContentModalWidget);
+                  }}
+                >
+                  <input
+                    aria-label="새 ToDo 항목"
+                    className={styles.contentModalAddInput}
+                    onChange={(event) => setNewTodoText(event.target.value)}
+                    value={newTodoText}
+                  />
+                  <button className={styles.contentModalAddButton} disabled={!newTodoText.trim()} type="submit">
+                    추가
+                  </button>
+                </form>
+              </section>
+            </div>
           ) : null}
 
           {inventoryDrag ? (
@@ -2422,6 +3570,45 @@ export function PersonalMemoBoard() {
               </div>
             </div>
           ) : null}
+
+          {isStackedLayout && activeSettingsWidget.type !== "link" && activeSettingsWidget.type !== "linkGroup" ? (
+            <div className={styles.settingsSection}>
+              <p className={styles.settingsLabel}>Size</p>
+              <div className={styles.viewButtonGroup}>
+                {STACKED_SPAN_PRESETS.map((preset) => {
+                  const currentPlacement = resolvedStackedGrid.placements[activeSettingsWidget.id] ?? null;
+                  const isActive =
+                    currentPlacement?.colSpan === preset.colSpan &&
+                    currentPlacement?.rowSpan === preset.rowSpan;
+
+                  return (
+                    <button
+                      className={isActive ? styles.viewButtonActive : styles.viewButton}
+                      key={preset.label}
+                      onClick={() => setStackedWidgetSpan(activeSettingsWidget.id, preset.colSpan, preset.rowSpan)}
+                      type="button"
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+
+          <div className={styles.settingsDangerRow}>
+            <button
+              aria-label="Delete widget"
+              className={styles.settingsRemoveButton}
+              onClick={() => {
+                removeWidget(activeSettingsWidget.id);
+                setActiveSettingsWidgetId(null);
+              }}
+              type="button"
+            >
+              <span aria-hidden="true">-</span>
+            </button>
+          </div>
         </section>
       ) : null}
 

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Design Research: Resize Grip Affordance</title>
+    <style>
+      body {
+        margin: 0;
+        background: #f7f9fc;
+        color: #1f2937;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        line-height: 1.65;
+      }
+      main {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 48px 24px 72px;
+      }
+      h1,
+      h2 {
+        line-height: 1.2;
+      }
+      h1 {
+        margin: 0 0 24px;
+        font-size: 34px;
+      }
+      h2 {
+        margin-top: 36px;
+        padding-top: 8px;
+        border-top: 1px solid #e5e7eb;
+        font-size: 22px;
+      }
+      .tldr {
+        border: 1px solid #bfdbfe;
+        border-radius: 12px;
+        padding: 18px 20px;
+        background: #eff6ff;
+      }
+      pre {
+        overflow: auto;
+        border-radius: 12px;
+        padding: 18px;
+        background: #111827;
+        color: #f9fafb;
+      }
+      a {
+        color: #2563eb;
+      }
+      li {
+        margin: 8px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Design Research: Resize Grip Affordance</h1>
+      <section class="tldr">
+        <strong>TL;DR</strong>
+        <p>Resizable panels should show a small lower-right grip, but the grip should live in panel chrome or reserved corner space, not on top of scrollable content. For this board, the best fix is a small dotted corner grip placed after the link grid, outside the scroll viewport.</p>
+      </section>
+      <h2>Recommendations / Next Steps</h2>
+      <ol>
+        <li><strong>Use a size-grip affordance only at the lower-right corner.</strong> Microsoft documents the size grip as a lower-right window element used for resizing.</li>
+        <li><strong>Reserve space outside the scrollable area.</strong> The grip belongs in stable panel chrome, not on top of the scrollbar or last row.</li>
+        <li><strong>Prefer subtle dots over a large triangle for this board.</strong> A three-dot corner grip reads as draggable/resizable without becoming a heavy triangular artifact.</li>
+      </ol>
+      <pre>┌─────────────────────────┐
+│ Link inventory header   │
+├─────────────────────────┤
+│ scrollable link grid    │
+│ Mail Calendar Notion    │
+│ YouTube Drive GitHub    │
+├──────────────────────┬──┤
+│                      │••│
+└──────────────────────┴──┘</pre>
+      <h2>Patterns</h2>
+      <ul>
+        <li>The resize affordance is usually anchored to the lower-right corner.</li>
+        <li>It is a small utility signal, not a decorative mark.</li>
+        <li>When there is a status bar or footer, the grip belongs there.</li>
+        <li>Scrollable content needs reserved bottom/right space or a separate footer.</li>
+      </ul>
+      <h2>Anti-Patterns</h2>
+      <ul>
+        <li>Large triangle overlays on top of content.</li>
+        <li>Resize marks drawn inside the same visual zone as the scrollbar.</li>
+        <li>Handles that look like content, warning markers, or decorative folded paper.</li>
+      </ul>
+      <h2>Sources</h2>
+      <ul>
+        <li><a href="https://learn.microsoft.com/en-us/windows/win32/winauto/size-grip">Microsoft Learn: Size Grip</a></li>
+        <li><a href="https://learn.microsoft.com/en-us/windows/win32/controls/status-bars">Microsoft Learn: Status Bars</a></li>
+        <li><a href="https://learn.microsoft.com/en-us/dotnet/api/system.windows.forms.statusbar.sizinggrip">Microsoft Learn: StatusBar.SizingGrip</a></li>
+        <li><a href="https://docs.devexpress.com/WPF/DevExpress.Xpf.Bars.StatusBarControl.ShowSizeGrip">DevExpress WPF: StatusBarControl.ShowSizeGrip</a></li>
+      </ul>
+    </main>
+  </body>
+</html>

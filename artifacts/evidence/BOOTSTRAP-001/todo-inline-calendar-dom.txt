@@ -1,0 +1,8 @@
+# ToDo Inline Calendar Browser Check
+
+- URL: http://localhost:3000/
+- Viewport evidence source: Codex in-app browser DOM snapshot
+- Result: tapping the ToDo widget body opened one `ToDo 리스트` dialog with the item list and add input.
+- Result: the add input had no placeholder line in the DOM snapshot after removing the visible helper text.
+- Result: tapping the date button expanded the DayPicker calendar inside the same `ToDo 리스트` dialog.
+- Result: dialog count stayed at `1`, and the expanded calendar exposed the `2026년 5월` DayPicker grid inside the dialog.

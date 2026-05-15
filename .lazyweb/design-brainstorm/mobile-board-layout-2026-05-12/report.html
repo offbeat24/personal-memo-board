@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Design Brainstorm - Mobile Board Layout</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        line-height: 1.65;
+        background: #f7f3ee;
+        color: #221c17;
+      }
+      main {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 32px 20px 64px;
+      }
+      .callout {
+        padding: 16px 18px;
+        border-radius: 16px;
+        background: #dff0ff;
+        border: 1px solid #bddcff;
+      }
+      img {
+        display: block;
+        max-width: 100%;
+        margin: 16px 0;
+        border-radius: 18px;
+        box-shadow: 0 16px 40px rgba(30, 26, 22, 0.12);
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 16px 0 24px;
+        background: #fff;
+      }
+      th, td {
+        border: 1px solid #e8e0d6;
+        padding: 10px 12px;
+        text-align: left;
+      }
+      th { background: #f5efe8; }
+      pre {
+        overflow: auto;
+        padding: 14px 16px;
+        border-radius: 14px;
+        background: #f5efe8;
+        border: 1px solid #e8e0d6;
+      }
+      a { color: #2258b5; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Design Brainstorm: Mobile Board Layout</h1>
+      <div class="callout">
+        <strong>TL;DR</strong>
+        <p>폰에서는 자유 배치 축소판보다, 보드 요약 줄과 펼쳐진 핵심 카드 조합이 데스크톱 감각을 더 잘 옮긴다.</p>
+      </div>
+
+      <h2>Current State</h2>
+      <img src="references/current-state.png" alt="Current mobile state" />
+
+      <h2>Which Ideas to Prototype</h2>
+      <table>
+        <thead>
+          <tr><th>Idea</th><th>Novelty</th><th>Feasibility</th><th>Verdict</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Sticky summary rail + stacked hero cards</td><td>Med</td><td>High</td><td>Prototype</td></tr>
+          <tr><td>Expanded utility drawer for links/widgets</td><td>Med</td><td>High</td><td>Prototype</td></tr>
+          <tr><td>Home-screen widget grammar on mobile board</td><td>High</td><td>Med</td><td>Prototype</td></tr>
+          <tr><td>Reading dashboard density rhythm</td><td>Med</td><td>High</td><td>Explore</td></tr>
+          <tr><td>Game HUD corner utility clusters</td><td>High</td><td>Med</td><td>Explore</td></tr>
+        </tbody>
+      </table>
+
+      <h2>Cross-Pollination Ideas</h2>
+      <h3>Widgetsmith</h3>
+      <p><a href="https://widgetsmith.app/">Widgetsmith</a>의 홈 화면 위젯 문법처럼, 모바일에서는 작은 상태 요약과 크기 차이가 있는 카드 리듬이 더 자연스럽다.</p>
+      <pre><code>┌─────────────────────────────┐
+│ 시현의 보드   5월 12일      │
+│ [09:14] [24°C] [링크 8]     │
+├─────────────────────────────┤
+│ Today                       │
+│ □ 운동하기                  │
+├─────────────────────────────┤
+│ Clock          Weather      │
+└─────────────────────────────┘</code></pre>
+
+      <h3>ReadBrew</h3>
+      <p><a href="https://www.readbrew.app/">ReadBrew</a>처럼 핵심 진행 상태를 먼저 보여주고 세부 카드를 한 단계 뒤로 보내는 리듬이 유효하다.</p>
+
+      <h3>WidgetPod</h3>
+      <p><a href="https://zipoapps.com/widgetpodios/">WidgetPod</a>처럼 대표 숫자 하나와 보조 정보만 남기는 medium 밀도 카드가 모바일에서 더 적절하다.</p>
+
+      <h2>Recommendation</h2>
+      <ol>
+        <li>모바일 전환은 스마트폰 폭부터만 적용한다.</li>
+        <li>링크 인벤토리는 스마트폰에서 펼친 카드로 보여준다.</li>
+        <li>시계와 날씨는 전폭 대형 카드보다 압축된 상단 조합을 검토한다.</li>
+        <li>Theme / Saved / Add는 하단 HUD 도크처럼 묶는다.</li>
+      </ol>
+    </main>
+  </body>
+</html>
