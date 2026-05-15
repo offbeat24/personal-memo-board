@@ -3506,13 +3506,6 @@
   backdrop-filter: blur(16px) saturate(1.05);
 }
 
-.contentModalBackdropLayered .contentModalPanel {
-  filter: blur(1.5px);
-  opacity: 0.34;
-  pointer-events: none;
-  transform: scale(0.985);
-}
-
 .contentModalBackdrop .contentModalPanel,
 .boardStacked .contentModalBackdrop .contentModalPanel {
   position: relative !important;
@@ -3538,6 +3531,15 @@
   gap: 0.7rem;
 }
 
+.contentModalPanelWithCalendar,
+.boardStacked .contentModalBackdrop .contentModalPanelWithCalendar {
+  max-height: min(47rem, calc(100dvh - 2.4rem));
+}
+
+.noteBodyInteractive {
+  cursor: pointer;
+}
+
 .contentModalDateButton {
   display: inline-flex;
   width: fit-content;
@@ -3557,6 +3559,21 @@
 .contentModalDateButton:hover {
   color: var(--page-text);
   background: color-mix(in srgb, var(--accent-soft) 22%, transparent);
+}
+
+.contentModalCalendarExpansion {
+  flex: 0 0 auto;
+  margin: -0.1rem 0.85rem 0;
+  border-radius: 1.15rem;
+  padding: 0.54rem 0.62rem 0.68rem;
+  background: color-mix(in srgb, var(--surface-solid) 78%, transparent);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--page-text) 8%, transparent),
+    0 0.85rem 2.4rem color-mix(in srgb, var(--page-text) 8%, transparent);
+}
+
+.contentModalPanelWithCalendar .contentModalList {
+  max-height: min(12rem, calc(100dvh - 32rem));
 }
 
 .contentModalList {
@@ -3697,31 +3714,6 @@
   opacity: 0.42;
 }
 
-.todoCalendarModal,
-.boardStacked .todoCalendarModal {
-  position: fixed !important;
-  z-index: 2;
-  top: 50% !important;
-  right: auto !important;
-  left: 50% !important;
-  display: flex;
-  flex-direction: column;
-  gap: 0.9rem;
-  width: min(24rem, calc(100vw - 2rem)) !important;
-  max-height: calc(100dvh - 2rem);
-  min-width: 0;
-  min-height: 0;
-  border-radius: 1.5rem;
-  padding: 1rem;
-  background:
-    linear-gradient(145deg, color-mix(in srgb, var(--surface-solid) 98%, transparent), color-mix(in srgb, var(--surface-solid) 88%, var(--accent-soft) 12%)),
-    var(--surface-solid);
-  box-shadow:
-    0 2.2rem 5.5rem color-mix(in srgb, var(--page-text) 32%, transparent),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.68);
-  transform: translate(-50%, -50%);
-}
-
 .todoDatePicker {
   --rdp-accent-color: var(--accent-strong);
   --rdp-accent-background-color: color-mix(in srgb, var(--accent-soft) 18%, transparent);
@@ -3825,14 +3817,6 @@
 
 .todoDateHasItems:global(.rdp-selected) :global(.rdp-day_button)::after {
   background: var(--surface-solid);
-}
-
-.todoCalendarHint {
-  margin: -0.2rem 0 0;
-  color: var(--muted-text);
-  font-size: 0.76rem;
-  font-weight: 760;
-  line-height: 1.35;
 }
 
 .noteTextarea:not(:focus),

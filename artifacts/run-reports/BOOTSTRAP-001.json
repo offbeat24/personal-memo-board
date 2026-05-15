@@ -48,7 +48,7 @@
     {
       "name": "todo_date_add_calendar_review",
       "status": "passed",
-      "details": "Verified date-specific ToDo lists at mobile width: the add-item input stays at the bottom of the base ToDo modal, @daypicker/react opens as a separate centered calendar modal, date selection returns to the base modal, and checkbox interaction works."
+      "details": "Verified date-specific ToDo lists in the in-app browser: tapping the ToDo widget body opens the base detail/add modal, the add input has no placeholder text, and tapping the date button expands @daypicker/react inside the same dialog with only one ToDo dialog present."
     }
   ],
   "evidence_paths": [
@@ -59,8 +59,7 @@
     "artifacts/evidence/BOOTSTRAP-001/clock-span-3x1.png",
     "artifacts/evidence/BOOTSTRAP-001/clock-span-3x2.png",
     "artifacts/evidence/BOOTSTRAP-001/todo-modal-scroll-18-items.png",
-    "artifacts/evidence/BOOTSTRAP-001/todo-add-input-modal.png",
-    "artifacts/evidence/BOOTSTRAP-001/todo-daypicker-calendar-modal.png"
+    "artifacts/evidence/BOOTSTRAP-001/todo-inline-calendar-dom.txt"
   ],
   "failures": [],
   "handoff_notes": [
@@ -68,7 +67,7 @@
     "Stacked analog clock span review evidence was captured at 590px width; broader desktop/mobile regression passes should still be repeated before a release handoff.",
     "Use Node 20.19.6 LTS before any npm command in this repository.",
     "ToDo detail modal now uses a fixed blurred backdrop, centered dialog, interactive checkboxes, and internal list scrolling for longer todo lists.",
-    "ToDo now stores items by widget and date, supports adding items from the base modal, and exposes @daypicker/react in a second centered calendar modal from the date label."
+    "ToDo now stores items by widget and date, supports adding items from the base modal, and expands @daypicker/react inline inside that modal from the date label."
   ],
   "next_actions": [
     "Add Google auth and persisted board storage.",

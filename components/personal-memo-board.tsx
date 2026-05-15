@@ -2762,7 +2762,24 @@ export function PersonalMemoBoard() {
 
         <div className={styles.widgetBody}>
           {widget.type === "note" ? (
-            <div className={`${styles.noteBody} ${stackedVariant?.size === "compact" ? styles.noteBodyCompact : ""} ${stackedVariant?.size === "large" ? styles.noteBodyLarge : ""}`}>
+            <div
+              className={`${styles.noteBody} ${isStackedLayout ? styles.noteBodyInteractive : ""} ${stackedVariant?.size === "compact" ? styles.noteBodyCompact : ""} ${stackedVariant?.size === "large" ? styles.noteBodyLarge : ""}`}
+              onClick={(event) => {
+                if (!isStackedLayout) {
+                  return;
+                }
+
+                const target = event.target;
+
+                if (target instanceof HTMLElement && target.closest("button, input, textarea, select, a")) {
+                  return;
+                }
+
+                setOpenInventoryWidgetId(null);
+                setOpenContentModalWidgetId(widget.id);
+                setTodoCalendarOpen(false);
+              }}
+            >
               <textarea
                 className={styles.noteTextarea}
                 onChange={(event) =>
@@ -2774,7 +2791,8 @@ export function PersonalMemoBoard() {
                 <button
                   aria-label={`${widget.title} 전체 보기`}
                   className={styles.noteMicroButton}
-                  onClick={() => {
+                  onClick={(event) => {
+                    event.stopPropagation();
                     setOpenInventoryWidgetId(null);
                     setOpenContentModalWidgetId(widget.id);
                     setTodoCalendarOpen(false);
@@ -2789,7 +2807,8 @@ export function PersonalMemoBoard() {
                 <div className={styles.notePreview}>
                   <button
                     className={styles.noteDateButton}
-                    onClick={() => {
+                    onClick={(event) => {
+                      event.stopPropagation();
                       setOpenInventoryWidgetId(null);
                       setOpenContentModalWidgetId(widget.id);
                       setTodoCalendarOpen(true);
@@ -3182,22 +3201,20 @@ export function PersonalMemoBoard() {
           ) : null}
 
           {activeContentModalWidget ? (
-            <div
-              className={`${styles.contentModalBackdrop} ${todoCalendarOpen ? styles.contentModalBackdropLayered : ""}`}
-              onPointerDown={closeTodoModal}
-            >
+            <div className={styles.contentModalBackdrop} onPointerDown={closeTodoModal}>
               <section
                 aria-labelledby="todo-modal-title"
                 aria-modal="true"
-                className={`${styles.linkInventoryPanel} ${styles.contentModalPanel}`}
+                className={`${styles.linkInventoryPanel} ${styles.contentModalPanel} ${todoCalendarOpen ? styles.contentModalPanelWithCalendar : ""}`}
                 onPointerDown={(event) => event.stopPropagation()}
                 role="dialog"
               >
                 <header className={styles.linkInventoryHeader}>
                   <div>
                     <button
+                      aria-expanded={todoCalendarOpen}
                       className={styles.contentModalDateButton}
-                      onClick={() => setTodoCalendarOpen(true)}
+                      onClick={() => setTodoCalendarOpen((isOpen) => !isOpen)}
                       type="button"
                     >
                       {selectedTodoDateLabel}
@@ -3215,6 +3232,35 @@ export function PersonalMemoBoard() {
                     </button>
                   </div>
                 </header>
+
+                {todoCalendarOpen ? (
+                  <section className={styles.contentModalCalendarExpansion} aria-label="ToDo 날짜 선택">
+                    <DayPicker
+                      aria-label="ToDo 날짜 선택"
+                      className={styles.todoDatePicker}
+                      fixedWeeks
+                      locale={ko}
+                      mode="single"
+                      modifiers={{
+                        hasTodo: (date) => getTodoLines(activeContentModalWidget, formatDateKey(date)).length > 0,
+                      }}
+                      modifiersClassNames={{
+                        hasTodo: styles.todoDateHasItems,
+                      }}
+                      month={monthFromKey(todoCalendarMonth)}
+                      navLayout="around"
+                      onMonthChange={(month) => setTodoCalendarMonth(formatMonthKey(month))}
+                      onSelect={(date) => {
+                        if (date) {
+                          selectTodoDate(formatDateKey(date));
+                        }
+                      }}
+                      selected={dateFromKey(selectedTodoDate)}
+                      showOutsideDays
+                      weekStartsOn={0}
+                    />
+                  </section>
+                ) : null}
 
                 <div className={styles.contentModalList}>
                   {getTodoLines(activeContentModalWidget)
@@ -3256,7 +3302,6 @@ export function PersonalMemoBoard() {
                     aria-label="새 ToDo 항목"
                     className={styles.contentModalAddInput}
                     onChange={(event) => setNewTodoText(event.target.value)}
-                    placeholder="마지막 항목 다음에 추가하기"
                     value={newTodoText}
                   />
                   <button className={styles.contentModalAddButton} disabled={!newTodoText.trim()} type="submit">
@@ -3264,58 +3309,6 @@ export function PersonalMemoBoard() {
                   </button>
                 </form>
               </section>
-
-              {todoCalendarOpen ? (
-                <section
-                  aria-labelledby="todo-calendar-title"
-                  aria-modal="true"
-                  className={`${styles.linkInventoryPanel} ${styles.todoCalendarModal}`}
-                  onPointerDown={(event) => event.stopPropagation()}
-                  role="dialog"
-                >
-                  <header className={styles.linkInventoryHeader}>
-                    <div>
-                      <p className={styles.settingsEyebrow}>Date picker</p>
-                      <h2 id="todo-calendar-title">{selectedTodoDateLabel}</h2>
-                    </div>
-                    <div className={styles.inventoryActions}>
-                      <button
-                        aria-label="Close date picker"
-                        className={styles.miniIconButton}
-                        onClick={() => setTodoCalendarOpen(false)}
-                        type="button"
-                      >
-                        <Icon className={styles.iconSvg} name="check" />
-                      </button>
-                    </div>
-                  </header>
-                  <DayPicker
-                    aria-label="ToDo 날짜 선택"
-                    className={styles.todoDatePicker}
-                    fixedWeeks
-                    locale={ko}
-                    mode="single"
-                    modifiers={{
-                      hasTodo: (date) => getTodoLines(activeContentModalWidget, formatDateKey(date)).length > 0,
-                    }}
-                    modifiersClassNames={{
-                      hasTodo: styles.todoDateHasItems,
-                    }}
-                    month={monthFromKey(todoCalendarMonth)}
-                    navLayout="around"
-                    onMonthChange={(month) => setTodoCalendarMonth(formatMonthKey(month))}
-                    onSelect={(date) => {
-                      if (date) {
-                        selectTodoDate(formatDateKey(date));
-                      }
-                    }}
-                    selected={dateFromKey(selectedTodoDate)}
-                    showOutsideDays
-                    weekStartsOn={0}
-                  />
-                  <p className={styles.todoCalendarHint}>날짜를 선택하면 해당 날짜의 ToDo로 이동합니다.</p>
-                </section>
-              ) : null}
             </div>
           ) : null}
 
