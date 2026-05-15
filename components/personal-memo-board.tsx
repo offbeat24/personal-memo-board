@@ -9,6 +9,8 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
+import { DayPicker } from "@daypicker/react";
+import { ko } from "@daypicker/react/locale/ko";
 import ReactClock from "react-clock";
 import { MiniMarkdown } from "./mini-markdown";
 import styles from "./personal-memo-board.module.css";
@@ -94,6 +96,8 @@ type StoredState = {
   stackedLayout?: Partial<StackedLayoutState>;
   stackedGrid?: StackedGridState;
   todoChecks?: Record<string, boolean>;
+  todoListsByDate?: Record<string, Record<string, string[]>>;
+  selectedTodoDate?: string;
 };
 
 type InteractionState = {
@@ -1535,8 +1539,52 @@ function isThemeMode(value: unknown): value is ThemeMode {
   return typeof value === "string" && themeModes.includes(value as ThemeMode);
 }
 
-function getTodoCheckKey(widgetId: string, line: string, index: number) {
-  return `${widgetId}:${index}:${line}`;
+function formatDateKey(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
+function isDateKey(value: unknown): value is string {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
+function dateFromKey(dateKey: string) {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
+
+function formatMonthKey(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+
+  return `${year}-${month}`;
+}
+
+function monthFromKey(monthKey: string) {
+  const [year, month] = monthKey.split("-").map(Number);
+  return new Date(year, month - 1, 1);
+}
+
+function formatTodoDateLabel(dateKey: string) {
+  return new Intl.DateTimeFormat("ko-KR", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  }).format(dateFromKey(dateKey));
+}
+
+function splitTodoLines(body: string) {
+  return body
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+function getTodoCheckKey(widgetId: string, dateKey: string, line: string, index: number) {
+  return `${widgetId}:${dateKey}:${index}:${line}`;
 }
 
 export function PersonalMemoBoard() {
@@ -1560,7 +1608,12 @@ export function PersonalMemoBoard() {
   const [settingsPopoverPlacement, setSettingsPopoverPlacement] = useState<PopoverPlacement | null>(null);
   const [openInventoryWidgetId, setOpenInventoryWidgetId] = useState<string | null>(null);
   const [openContentModalWidgetId, setOpenContentModalWidgetId] = useState<string | null>(null);
+  const [selectedTodoDate, setSelectedTodoDate] = useState(() => formatDateKey(new Date()));
+  const [todoCalendarMonth, setTodoCalendarMonth] = useState(() => formatMonthKey(new Date()));
+  const [todoCalendarOpen, setTodoCalendarOpen] = useState(false);
   const [todoChecks, setTodoChecks] = useState<Record<string, boolean>>({});
+  const [todoListsByDate, setTodoListsByDate] = useState<Record<string, Record<string, string[]>>>({});
+  const [newTodoText, setNewTodoText] = useState("");
   const [inventoryDrag, setInventoryDrag] = useState<InventoryDragState | null>(null);
   const [collectingLinkIds, setCollectingLinkIds] = useState<string[]>([]);
   const [placingWidgetType, setPlacingWidgetType] = useState<Widget["type"] | null>(null);
@@ -1596,6 +1649,11 @@ export function PersonalMemoBoard() {
             setWidgets(normalizedWidgets);
             setStackedGrid(normalizeStoredStackedGrid(normalizedWidgets, parsed.stackedGrid, parsed.stackedLayout));
             setTodoChecks(parsed.todoChecks && typeof parsed.todoChecks === "object" ? parsed.todoChecks : {});
+            setTodoListsByDate(parsed.todoListsByDate && typeof parsed.todoListsByDate === "object" ? parsed.todoListsByDate : {});
+            if (isDateKey(parsed.selectedTodoDate)) {
+              setSelectedTodoDate(parsed.selectedTodoDate);
+              setTodoCalendarMonth(formatMonthKey(dateFromKey(parsed.selectedTodoDate)));
+            }
             setSaveStatus("Loaded your saved board.");
           });
         }
@@ -1655,6 +1713,8 @@ export function PersonalMemoBoard() {
         widgets,
         stackedGrid,
         todoChecks,
+        todoListsByDate,
+        selectedTodoDate,
       } satisfies StoredState),
     );
     setSaveStatus("Saved locally.");
@@ -1666,7 +1726,7 @@ export function PersonalMemoBoard() {
     saveTimerRef.current = window.setTimeout(() => {
       setSaveStatus("All changes saved locally.");
     }, 1200);
-  }, [stackedGrid, theme, todoChecks, widgets]);
+  }, [selectedTodoDate, stackedGrid, theme, todoChecks, todoListsByDate, widgets]);
 
   useEffect(() => {
     const handlePointerMove = (event: PointerEvent) => {
@@ -2029,6 +2089,63 @@ export function PersonalMemoBoard() {
     );
   }
 
+  function getTodoLines(widget: NoteWidget, dateKey = selectedTodoDate) {
+    const storedLines = todoListsByDate[widget.id]?.[dateKey];
+
+    if (storedLines) {
+      return storedLines;
+    }
+
+    return dateKey === todoTodayKey ? splitTodoLines(widget.body) : [];
+  }
+
+  function replaceTodoLines(widget: NoteWidget, dateKey: string, nextLines: string[]) {
+    setTodoListsByDate((currentLists) => ({
+      ...currentLists,
+      [widget.id]: {
+        ...(currentLists[widget.id] ?? {}),
+        [dateKey]: nextLines,
+      },
+    }));
+
+    if (dateKey === todoTodayKey) {
+      updateWidget(widget.id, (currentWidget) => {
+        if (currentWidget.type !== "note") {
+          return currentWidget;
+        }
+
+        return {
+          ...currentWidget,
+          body: nextLines.join("\n"),
+        };
+      });
+    }
+  }
+
+  function addTodoItem(widget: NoteWidget) {
+    const nextItem = newTodoText.trim();
+
+    if (!nextItem) {
+      return;
+    }
+
+    replaceTodoLines(widget, selectedTodoDate, [...getTodoLines(widget), nextItem]);
+    setNewTodoText("");
+  }
+
+  function selectTodoDate(dateKey: string) {
+    setSelectedTodoDate(dateKey);
+    setTodoCalendarMonth(formatMonthKey(dateFromKey(dateKey)));
+    setTodoCalendarOpen(false);
+    setNewTodoText("");
+  }
+
+  function closeTodoModal() {
+    setOpenContentModalWidgetId(null);
+    setTodoCalendarOpen(false);
+    setNewTodoText("");
+  }
+
   function reorderStackedWidget(draggedWidgetId: string, targetWidgetId: string) {
     if (!isStackedLayout) {
       return;
@@ -2053,6 +2170,11 @@ export function PersonalMemoBoard() {
   function removeWidget(widgetId: string) {
     setWidgets((currentWidgets) => currentWidgets.filter((widget) => widget.id !== widgetId));
     setActiveSettingsWidgetId((currentWidgetId) => (currentWidgetId === widgetId ? null : currentWidgetId));
+    setOpenContentModalWidgetId((currentWidgetId) => (currentWidgetId === widgetId ? null : currentWidgetId));
+    setTodoListsByDate((currentLists) => {
+      const { [widgetId]: _removed, ...remainingLists } = currentLists;
+      return remainingLists;
+    });
   }
 
   function addWidget(type: Widget["type"]) {
@@ -2342,6 +2464,8 @@ export function PersonalMemoBoard() {
     month: "long",
     day: "numeric",
   }).format(displayNow);
+  const todoTodayKey = formatDateKey(now ?? new Date());
+  const selectedTodoDateLabel = formatTodoDateLabel(selectedTodoDate);
   const statusLabel = compactStatusLabel(saveStatus);
   const placementSize = placingWidgetType ? getWidgetStarterSize(placingWidgetType) : null;
   const activeSettingsWidget = widgets.find((widget) => widget.id === activeSettingsWidgetId) ?? null;
@@ -2373,6 +2497,7 @@ export function PersonalMemoBoard() {
     const isMicroSpan = stackedPlacement?.colSpan === 1 && stackedPlacement.rowSpan === 1;
     const isShortSpan = stackedPlacement?.rowSpan === 1;
     const isNarrowSpan = stackedPlacement?.colSpan === 1;
+    const noteTodoLines = widget.type === "note" ? getTodoLines(widget) : [];
     const motionSeed = hashString(widget.id);
     const widgetClassName = [
       styles.widget,
@@ -2641,18 +2766,9 @@ export function PersonalMemoBoard() {
               <textarea
                 className={styles.noteTextarea}
                 onChange={(event) =>
-                  updateWidget(widget.id, (currentWidget) => {
-                    if (currentWidget.type !== "note") {
-                      return currentWidget;
-                    }
-
-                    return {
-                      ...currentWidget,
-                      body: event.target.value,
-                    };
-                  })
+                  replaceTodoLines(widget, selectedTodoDate, splitTodoLines(event.target.value))
                 }
-                value={widget.body}
+                value={noteTodoLines.join("\n")}
               />
               {isMicroSpan ? (
                 <button
@@ -2661,18 +2777,29 @@ export function PersonalMemoBoard() {
                   onClick={() => {
                     setOpenInventoryWidgetId(null);
                     setOpenContentModalWidgetId(widget.id);
+                    setTodoCalendarOpen(false);
                   }}
                   type="button"
                 >
-                  <span className={styles.noteMicroKicker}>{headerDate}</span>
+                  <span className={styles.noteMicroKicker}>{selectedTodoDateLabel}</span>
                   <span className={styles.noteMicroTitle}>ToDo 리스트</span>
                   <span className={styles.noteMicroHint}>탭해서 확인</span>
                 </button>
               ) : (
-                <div className={styles.noteChecklist} aria-hidden="true">
-                  {widget.body
-                    .split("\n")
-                    .filter(Boolean)
+                <div className={styles.notePreview}>
+                  <button
+                    className={styles.noteDateButton}
+                    onClick={() => {
+                      setOpenInventoryWidgetId(null);
+                      setOpenContentModalWidgetId(widget.id);
+                      setTodoCalendarOpen(true);
+                    }}
+                    type="button"
+                  >
+                    {selectedTodoDateLabel}
+                  </button>
+                  <div className={styles.noteChecklist} aria-hidden="true">
+                    {noteTodoLines
                     .slice(0, visibleItemCount)
                     .map((line) => (
                     <span className={styles.noteCheckRow} key={line}>
@@ -2680,6 +2807,8 @@ export function PersonalMemoBoard() {
                       <span>{line}</span>
                     </span>
                   ))}
+                    {noteTodoLines.length === 0 ? <span className={styles.noteEmptyHint}>이 날짜의 ToDo가 없어요.</span> : null}
+                  </div>
                 </div>
               )}
             </div>
@@ -3053,7 +3182,10 @@ export function PersonalMemoBoard() {
           ) : null}
 
           {activeContentModalWidget ? (
-            <div className={styles.contentModalBackdrop} onPointerDown={() => setOpenContentModalWidgetId(null)}>
+            <div
+              className={`${styles.contentModalBackdrop} ${todoCalendarOpen ? styles.contentModalBackdropLayered : ""}`}
+              onPointerDown={closeTodoModal}
+            >
               <section
                 aria-labelledby="todo-modal-title"
                 aria-modal="true"
@@ -3063,14 +3195,20 @@ export function PersonalMemoBoard() {
               >
                 <header className={styles.linkInventoryHeader}>
                   <div>
-                    <p className={styles.settingsEyebrow}>{headerDate}</p>
+                    <button
+                      className={styles.contentModalDateButton}
+                      onClick={() => setTodoCalendarOpen(true)}
+                      type="button"
+                    >
+                      {selectedTodoDateLabel}
+                    </button>
                     <h2 id="todo-modal-title">ToDo 리스트</h2>
                   </div>
                   <div className={styles.inventoryActions}>
                     <button
                       aria-label="Close todo details"
                       className={styles.miniIconButton}
-                      onClick={() => setOpenContentModalWidgetId(null)}
+                      onClick={closeTodoModal}
                       type="button"
                     >
                       <Icon className={styles.iconSvg} name="check" />
@@ -3079,11 +3217,9 @@ export function PersonalMemoBoard() {
                 </header>
 
                 <div className={styles.contentModalList}>
-                  {activeContentModalWidget.body
-                    .split("\n")
-                    .filter(Boolean)
+                  {getTodoLines(activeContentModalWidget)
                     .map((line, index) => {
-                      const todoKey = getTodoCheckKey(activeContentModalWidget.id, line, index);
+                      const todoKey = getTodoCheckKey(activeContentModalWidget.id, selectedTodoDate, line, index);
                       const isChecked = todoChecks[todoKey] ?? false;
 
                       return (
@@ -3104,8 +3240,82 @@ export function PersonalMemoBoard() {
                         </label>
                       );
                     })}
+                  {getTodoLines(activeContentModalWidget).length === 0 ? (
+                    <p className={styles.contentModalEmpty}>이 날짜에는 아직 ToDo가 없어요.</p>
+                  ) : null}
                 </div>
+
+                <form
+                  className={styles.contentModalAddForm}
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    addTodoItem(activeContentModalWidget);
+                  }}
+                >
+                  <input
+                    aria-label="새 ToDo 항목"
+                    className={styles.contentModalAddInput}
+                    onChange={(event) => setNewTodoText(event.target.value)}
+                    placeholder="마지막 항목 다음에 추가하기"
+                    value={newTodoText}
+                  />
+                  <button className={styles.contentModalAddButton} disabled={!newTodoText.trim()} type="submit">
+                    추가
+                  </button>
+                </form>
               </section>
+
+              {todoCalendarOpen ? (
+                <section
+                  aria-labelledby="todo-calendar-title"
+                  aria-modal="true"
+                  className={`${styles.linkInventoryPanel} ${styles.todoCalendarModal}`}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  role="dialog"
+                >
+                  <header className={styles.linkInventoryHeader}>
+                    <div>
+                      <p className={styles.settingsEyebrow}>Date picker</p>
+                      <h2 id="todo-calendar-title">{selectedTodoDateLabel}</h2>
+                    </div>
+                    <div className={styles.inventoryActions}>
+                      <button
+                        aria-label="Close date picker"
+                        className={styles.miniIconButton}
+                        onClick={() => setTodoCalendarOpen(false)}
+                        type="button"
+                      >
+                        <Icon className={styles.iconSvg} name="check" />
+                      </button>
+                    </div>
+                  </header>
+                  <DayPicker
+                    aria-label="ToDo 날짜 선택"
+                    className={styles.todoDatePicker}
+                    fixedWeeks
+                    locale={ko}
+                    mode="single"
+                    modifiers={{
+                      hasTodo: (date) => getTodoLines(activeContentModalWidget, formatDateKey(date)).length > 0,
+                    }}
+                    modifiersClassNames={{
+                      hasTodo: styles.todoDateHasItems,
+                    }}
+                    month={monthFromKey(todoCalendarMonth)}
+                    navLayout="around"
+                    onMonthChange={(month) => setTodoCalendarMonth(formatMonthKey(month))}
+                    onSelect={(date) => {
+                      if (date) {
+                        selectTodoDate(formatDateKey(date));
+                      }
+                    }}
+                    selected={dateFromKey(selectedTodoDate)}
+                    showOutsideDays
+                    weekStartsOn={0}
+                  />
+                  <p className={styles.todoCalendarHint}>날짜를 선택하면 해당 날짜의 ToDo로 이동합니다.</p>
+                </section>
+              ) : null}
             </div>
           ) : null}
 

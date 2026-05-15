@@ -44,6 +44,11 @@
       "name": "todo_modal_scroll_review",
       "status": "passed",
       "details": "Verified the centered ToDo modal with 18 items at 544px width; the list had overflowY auto with scrollHeight greater than clientHeight and checkboxes were interactive."
+    },
+    {
+      "name": "todo_date_add_calendar_review",
+      "status": "passed",
+      "details": "Verified date-specific ToDo lists at mobile width: the add-item input stays at the bottom of the base ToDo modal, @daypicker/react opens as a separate centered calendar modal, date selection returns to the base modal, and checkbox interaction works."
     }
   ],
   "evidence_paths": [
@@ -53,14 +58,17 @@
     "artifacts/evidence/BOOTSTRAP-001/clock-span-2x2.png",
     "artifacts/evidence/BOOTSTRAP-001/clock-span-3x1.png",
     "artifacts/evidence/BOOTSTRAP-001/clock-span-3x2.png",
-    "artifacts/evidence/BOOTSTRAP-001/todo-modal-scroll-18-items.png"
+    "artifacts/evidence/BOOTSTRAP-001/todo-modal-scroll-18-items.png",
+    "artifacts/evidence/BOOTSTRAP-001/todo-add-input-modal.png",
+    "artifacts/evidence/BOOTSTRAP-001/todo-daypicker-calendar-modal.png"
   ],
   "failures": [],
   "handoff_notes": [
     "The current board uses localStorage and mock weather data; cloud sync, auth, and live weather are still pending.",
     "Stacked analog clock span review evidence was captured at 590px width; broader desktop/mobile regression passes should still be repeated before a release handoff.",
     "Use Node 20.19.6 LTS before any npm command in this repository.",
-    "ToDo detail modal now uses a fixed blurred backdrop, centered dialog, interactive checkboxes, and internal list scrolling for longer todo lists."
+    "ToDo detail modal now uses a fixed blurred backdrop, centered dialog, interactive checkboxes, and internal list scrolling for longer todo lists.",
+    "ToDo now stores items by widget and date, supports adding items from the base modal, and exposes @daypicker/react in a second centered calendar modal from the date label."
   ],
   "next_actions": [
     "Add Google auth and persisted board storage.",

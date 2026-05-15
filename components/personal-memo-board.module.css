@@ -1102,8 +1102,37 @@
   background: transparent;
 }
 
+.noteTextarea:focus + .notePreview,
 .noteTextarea:focus + .noteChecklist {
   opacity: 0;
+}
+
+.notePreview {
+  display: grid;
+  align-content: start;
+  gap: 0.7rem;
+  min-height: 0;
+}
+
+.noteDateButton {
+  width: fit-content;
+  max-width: 100%;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.28rem 0.56rem;
+  background: color-mix(in srgb, var(--surface-solid) 58%, transparent);
+  color: var(--muted-text);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 850;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+}
+
+.noteDateButton:hover {
+  color: var(--page-text);
+  background: color-mix(in srgb, var(--accent-soft) 18%, var(--surface-solid));
 }
 
 .noteChecklist {
@@ -1127,6 +1156,13 @@
   border-radius: 0.18rem;
   border: 1px solid color-mix(in srgb, var(--page-text) 42%, transparent);
   background: rgba(255, 255, 255, 0.18);
+}
+
+.noteEmptyHint {
+  color: var(--muted-text);
+  font-size: 0.82rem;
+  font-weight: 760;
+  line-height: 1.35;
 }
 
 .cork .noteTonePaper::before,
@@ -3470,6 +3506,13 @@
   backdrop-filter: blur(16px) saturate(1.05);
 }
 
+.contentModalBackdropLayered .contentModalPanel {
+  filter: blur(1.5px);
+  opacity: 0.34;
+  pointer-events: none;
+  transform: scale(0.985);
+}
+
 .contentModalBackdrop .contentModalPanel,
 .boardStacked .contentModalBackdrop .contentModalPanel {
   position: relative !important;
@@ -3490,14 +3533,36 @@
 }
 
 .contentModalPanel {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: 0.7rem;
+}
+
+.contentModalDateButton {
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.22rem 0.5rem;
+  background: color-mix(in srgb, var(--accent-soft) 12%, transparent);
+  color: var(--muted-text);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 850;
+  line-height: 1.1;
+  cursor: pointer;
+}
+
+.contentModalDateButton:hover {
+  color: var(--page-text);
+  background: color-mix(in srgb, var(--accent-soft) 22%, transparent);
 }
 
 .contentModalList {
   display: grid;
   align-content: start;
+  flex: 1 1 auto;
   gap: 0.45rem;
   min-height: 0;
   max-height: min(24rem, calc(100dvh - 14rem));
@@ -3579,6 +3644,195 @@
   color: color-mix(in srgb, var(--page-text) 48%, transparent);
   text-decoration: line-through;
   text-decoration-thickness: 0.08em;
+}
+
+.contentModalEmpty {
+  margin: 0;
+  border-radius: 0.9rem;
+  padding: 1.2rem 0.6rem;
+  color: var(--muted-text);
+  font-size: 0.9rem;
+  font-weight: 760;
+  text-align: center;
+}
+
+.contentModalAddForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  padding: 0 0.85rem 0.9rem;
+}
+
+.contentModalAddInput {
+  min-width: 0;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.72rem 0.95rem;
+  background: color-mix(in srgb, var(--surface-solid) 82%, transparent);
+  color: var(--page-text);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 760;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--page-text) 10%, transparent);
+}
+
+.contentModalAddInput:focus {
+  outline: 2px solid color-mix(in srgb, var(--accent-strong) 56%, transparent);
+  outline-offset: 2px;
+}
+
+.contentModalAddButton {
+  border: 0;
+  border-radius: 999px;
+  padding: 0 0.9rem;
+  background: var(--accent-strong);
+  color: var(--surface-solid);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 900;
+}
+
+.contentModalAddButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.42;
+}
+
+.todoCalendarModal,
+.boardStacked .todoCalendarModal {
+  position: fixed !important;
+  z-index: 2;
+  top: 50% !important;
+  right: auto !important;
+  left: 50% !important;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  width: min(24rem, calc(100vw - 2rem)) !important;
+  max-height: calc(100dvh - 2rem);
+  min-width: 0;
+  min-height: 0;
+  border-radius: 1.5rem;
+  padding: 1rem;
+  background:
+    linear-gradient(145deg, color-mix(in srgb, var(--surface-solid) 98%, transparent), color-mix(in srgb, var(--surface-solid) 88%, var(--accent-soft) 12%)),
+    var(--surface-solid);
+  box-shadow:
+    0 2.2rem 5.5rem color-mix(in srgb, var(--page-text) 32%, transparent),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.68);
+  transform: translate(-50%, -50%);
+}
+
+.todoDatePicker {
+  --rdp-accent-color: var(--accent-strong);
+  --rdp-accent-background-color: color-mix(in srgb, var(--accent-soft) 18%, transparent);
+  --rdp-day-width: clamp(2rem, 10vw, 2.65rem);
+  --rdp-day-height: clamp(2rem, 10vw, 2.65rem);
+  --rdp-day_button-width: clamp(1.76rem, 8.4vw, 2.32rem);
+  --rdp-day_button-height: clamp(1.76rem, 8.4vw, 2.32rem);
+  --rdp-day_button-border-radius: 0.78rem;
+  --rdp-nav_button-width: 2rem;
+  --rdp-nav_button-height: 2rem;
+  --rdp-nav-height: 2.35rem;
+  width: 100%;
+  max-width: 100%;
+  color: var(--page-text);
+}
+
+.todoDatePicker :global(.rdp-months),
+.todoDatePicker :global(.rdp-month),
+.todoDatePicker :global(.rdp-month_grid) {
+  width: 100%;
+  max-width: none;
+}
+
+.todoDatePicker :global(.rdp-month_caption) {
+  align-items: center;
+  color: var(--page-text);
+  font-size: 1rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+.todoDatePicker :global(.rdp-nav) {
+  gap: 0.25rem;
+}
+
+.todoDatePicker :global(.rdp-button_previous),
+.todoDatePicker :global(.rdp-button_next) {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--page-text) 7%, transparent);
+  color: var(--page-text);
+}
+
+.todoDatePicker :global(.rdp-chevron) {
+  width: 0.92rem;
+  fill: currentColor;
+}
+
+.todoDatePicker :global(.rdp-weekday) {
+  color: var(--muted-text);
+  font-size: 0.68rem;
+  font-weight: 880;
+  opacity: 1;
+}
+
+.todoDatePicker :global(.rdp-day) {
+  position: relative;
+}
+
+.todoDatePicker :global(.rdp-day_button) {
+  border: 0;
+  color: var(--page-text);
+  font-size: 0.82rem;
+  font-weight: 820;
+  transition:
+    background 150ms ease,
+    color 150ms ease,
+    transform 150ms ease;
+}
+
+.todoDatePicker :global(.rdp-day_button:hover) {
+  background: color-mix(in srgb, var(--accent-soft) 16%, transparent);
+  transform: translateY(-1px);
+}
+
+.todoDatePicker :global(.rdp-today:not(.rdp-outside) .rdp-day_button) {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-strong) 42%, transparent);
+}
+
+.todoDatePicker :global(.rdp-selected .rdp-day_button) {
+  background: var(--accent-strong);
+  color: var(--surface-solid);
+  font-size: 0.88rem;
+  font-weight: 920;
+}
+
+.todoDatePicker :global(.rdp-outside) {
+  color: color-mix(in srgb, var(--muted-text) 58%, transparent);
+  opacity: 1;
+}
+
+.todoDateHasItems :global(.rdp-day_button)::after {
+  position: absolute;
+  right: 0.48rem;
+  bottom: 0.36rem;
+  width: 0.32rem;
+  height: 0.32rem;
+  border-radius: 999px;
+  background: var(--accent-strong);
+  content: "";
+}
+
+.todoDateHasItems:global(.rdp-selected) :global(.rdp-day_button)::after {
+  background: var(--surface-solid);
+}
+
+.todoCalendarHint {
+  margin: -0.2rem 0 0;
+  color: var(--muted-text);
+  font-size: 0.76rem;
+  font-weight: 760;
+  line-height: 1.35;
 }
 
 .noteTextarea:not(:focus),

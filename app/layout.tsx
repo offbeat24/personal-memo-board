@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import "@daypicker/react/style.css";
 import "react-clock/dist/Clock.css";
 import "./globals.css";
 
