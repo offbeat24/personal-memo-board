@@ -39,6 +39,11 @@
       "name": "stacked_clock_span_browser_review",
       "status": "passed",
       "details": "Verified 1x1, 1x2, 2x1, 2x2, 3x1, and 3x2 stacked analog clock spans at 590px width; analog, digital, and time elements stayed within card bounds."
+    },
+    {
+      "name": "todo_modal_scroll_review",
+      "status": "passed",
+      "details": "Verified the centered ToDo modal with 18 items at 544px width; the list had overflowY auto with scrollHeight greater than clientHeight and checkboxes were interactive."
     }
   ],
   "evidence_paths": [
@@ -47,13 +52,15 @@
     "artifacts/evidence/BOOTSTRAP-001/clock-span-2x1.png",
     "artifacts/evidence/BOOTSTRAP-001/clock-span-2x2.png",
     "artifacts/evidence/BOOTSTRAP-001/clock-span-3x1.png",
-    "artifacts/evidence/BOOTSTRAP-001/clock-span-3x2.png"
+    "artifacts/evidence/BOOTSTRAP-001/clock-span-3x2.png",
+    "artifacts/evidence/BOOTSTRAP-001/todo-modal-scroll-18-items.png"
   ],
   "failures": [],
   "handoff_notes": [
     "The current board uses localStorage and mock weather data; cloud sync, auth, and live weather are still pending.",
     "Stacked analog clock span review evidence was captured at 590px width; broader desktop/mobile regression passes should still be repeated before a release handoff.",
-    "Use Node 20.19.6 LTS before any npm command in this repository."
+    "Use Node 20.19.6 LTS before any npm command in this repository.",
+    "ToDo detail modal now uses a fixed blurred backdrop, centered dialog, interactive checkboxes, and internal list scrolling for longer todo lists."
   ],
   "next_actions": [
     "Add Google auth and persisted board storage.",

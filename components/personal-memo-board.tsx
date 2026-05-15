@@ -93,6 +93,7 @@ type StoredState = {
   widgets: StoredWidget[];
   stackedLayout?: Partial<StackedLayoutState>;
   stackedGrid?: StackedGridState;
+  todoChecks?: Record<string, boolean>;
 };
 
 type InteractionState = {
@@ -1534,6 +1535,10 @@ function isThemeMode(value: unknown): value is ThemeMode {
   return typeof value === "string" && themeModes.includes(value as ThemeMode);
 }
 
+function getTodoCheckKey(widgetId: string, line: string, index: number) {
+  return `${widgetId}:${index}:${line}`;
+}
+
 export function PersonalMemoBoard() {
   const boardRef = useRef<HTMLDivElement | null>(null);
   const interactionRef = useRef<InteractionState | null>(null);
@@ -1555,6 +1560,7 @@ export function PersonalMemoBoard() {
   const [settingsPopoverPlacement, setSettingsPopoverPlacement] = useState<PopoverPlacement | null>(null);
   const [openInventoryWidgetId, setOpenInventoryWidgetId] = useState<string | null>(null);
   const [openContentModalWidgetId, setOpenContentModalWidgetId] = useState<string | null>(null);
+  const [todoChecks, setTodoChecks] = useState<Record<string, boolean>>({});
   const [inventoryDrag, setInventoryDrag] = useState<InventoryDragState | null>(null);
   const [collectingLinkIds, setCollectingLinkIds] = useState<string[]>([]);
   const [placingWidgetType, setPlacingWidgetType] = useState<Widget["type"] | null>(null);
@@ -1589,6 +1595,7 @@ export function PersonalMemoBoard() {
             const normalizedWidgets = normalizeStoredWidgets(parsed.widgets);
             setWidgets(normalizedWidgets);
             setStackedGrid(normalizeStoredStackedGrid(normalizedWidgets, parsed.stackedGrid, parsed.stackedLayout));
+            setTodoChecks(parsed.todoChecks && typeof parsed.todoChecks === "object" ? parsed.todoChecks : {});
             setSaveStatus("Loaded your saved board.");
           });
         }
@@ -1647,6 +1654,7 @@ export function PersonalMemoBoard() {
         theme,
         widgets,
         stackedGrid,
+        todoChecks,
       } satisfies StoredState),
     );
     setSaveStatus("Saved locally.");
@@ -1658,7 +1666,7 @@ export function PersonalMemoBoard() {
     saveTimerRef.current = window.setTimeout(() => {
       setSaveStatus("All changes saved locally.");
     }, 1200);
-  }, [stackedGrid, theme, widgets]);
+  }, [stackedGrid, theme, todoChecks, widgets]);
 
   useEffect(() => {
     const handlePointerMove = (event: PointerEvent) => {
@@ -3045,36 +3053,60 @@ export function PersonalMemoBoard() {
           ) : null}
 
           {activeContentModalWidget ? (
-            <section className={`${styles.linkInventoryPanel} ${styles.contentModalPanel}`}>
-              <header className={styles.linkInventoryHeader}>
-                <div>
-                  <p className={styles.settingsEyebrow}>{headerDate}</p>
-                  <h2>ToDo 리스트</h2>
-                </div>
-                <div className={styles.inventoryActions}>
-                  <button
-                    aria-label="Close todo details"
-                    className={styles.miniIconButton}
-                    onClick={() => setOpenContentModalWidgetId(null)}
-                    type="button"
-                  >
-                    <Icon className={styles.iconSvg} name="check" />
-                  </button>
-                </div>
-              </header>
+            <div className={styles.contentModalBackdrop} onPointerDown={() => setOpenContentModalWidgetId(null)}>
+              <section
+                aria-labelledby="todo-modal-title"
+                aria-modal="true"
+                className={`${styles.linkInventoryPanel} ${styles.contentModalPanel}`}
+                onPointerDown={(event) => event.stopPropagation()}
+                role="dialog"
+              >
+                <header className={styles.linkInventoryHeader}>
+                  <div>
+                    <p className={styles.settingsEyebrow}>{headerDate}</p>
+                    <h2 id="todo-modal-title">ToDo 리스트</h2>
+                  </div>
+                  <div className={styles.inventoryActions}>
+                    <button
+                      aria-label="Close todo details"
+                      className={styles.miniIconButton}
+                      onClick={() => setOpenContentModalWidgetId(null)}
+                      type="button"
+                    >
+                      <Icon className={styles.iconSvg} name="check" />
+                    </button>
+                  </div>
+                </header>
 
-              <div className={styles.contentModalList}>
-                {activeContentModalWidget.body
-                  .split("\n")
-                  .filter(Boolean)
-                  .map((line, index) => (
-                    <div className={styles.contentModalRow} key={`${line}-${index}`}>
-                      <span className={styles.noteBox} />
-                      <span>{line}</span>
-                    </div>
-                  ))}
-              </div>
-            </section>
+                <div className={styles.contentModalList}>
+                  {activeContentModalWidget.body
+                    .split("\n")
+                    .filter(Boolean)
+                    .map((line, index) => {
+                      const todoKey = getTodoCheckKey(activeContentModalWidget.id, line, index);
+                      const isChecked = todoChecks[todoKey] ?? false;
+
+                      return (
+                        <label className={styles.contentModalRow} key={todoKey}>
+                          <input
+                            checked={isChecked}
+                            className={styles.contentModalCheckbox}
+                            onChange={(event) =>
+                              setTodoChecks((currentChecks) => ({
+                                ...currentChecks,
+                                [todoKey]: event.target.checked,
+                              }))
+                            }
+                            type="checkbox"
+                          />
+                          <span className={styles.contentModalCheckmark} aria-hidden="true" />
+                          <span className={isChecked ? styles.contentModalTextDone : styles.contentModalText}>{line}</span>
+                        </label>
+                      );
+                    })}
+                </div>
+              </section>
+            </div>
           ) : null}
 
           {inventoryDrag ? (
