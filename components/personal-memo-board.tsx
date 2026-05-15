@@ -862,7 +862,7 @@ function getClockLayoutMode(
     return view;
   }
 
-  if (isStackedLayout && placement && placement.colSpan === 1) {
+  if (isStackedLayout && placement && placement.colSpan === 1 && placement.rowSpan === 1) {
     return "analogOnly";
   }
 

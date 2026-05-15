@@ -8,6 +8,7 @@
   "changed_scope": [
     "app/",
     "components/",
+    "artifacts/evidence/BOOTSTRAP-001/",
     "package.json",
     "package-lock.json",
     "tsconfig.json",
@@ -33,13 +34,25 @@
       "name": "production_build",
       "status": "passed",
       "details": "Ran npm run build under Node 20.19.6 and Next.js 16.2.4 completed successfully."
+    },
+    {
+      "name": "stacked_clock_span_browser_review",
+      "status": "passed",
+      "details": "Verified 1x1, 1x2, 2x1, 2x2, 3x1, and 3x2 stacked analog clock spans at 590px width; analog, digital, and time elements stayed within card bounds."
     }
   ],
-  "evidence_paths": [],
+  "evidence_paths": [
+    "artifacts/evidence/BOOTSTRAP-001/clock-span-1x1.png",
+    "artifacts/evidence/BOOTSTRAP-001/clock-span-1x2.png",
+    "artifacts/evidence/BOOTSTRAP-001/clock-span-2x1.png",
+    "artifacts/evidence/BOOTSTRAP-001/clock-span-2x2.png",
+    "artifacts/evidence/BOOTSTRAP-001/clock-span-3x1.png",
+    "artifacts/evidence/BOOTSTRAP-001/clock-span-3x2.png"
+  ],
   "failures": [],
   "handoff_notes": [
     "The current board uses localStorage and mock weather data; cloud sync, auth, and live weather are still pending.",
-    "Browser review evidence has not been captured yet because the next step should be to run the local dev server and inspect desktop and mobile layouts.",
+    "Stacked analog clock span review evidence was captured at 590px width; broader desktop/mobile regression passes should still be repeated before a release handoff.",
     "Use Node 20.19.6 LTS before any npm command in this repository."
   ],
   "next_actions": [

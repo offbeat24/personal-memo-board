@@ -3750,3 +3750,241 @@
 .stackedTierDetail .weatherNote {
   display: block;
 }
+
+/* Ratio-based clock overrides. The clock widget uses the full card box as a
+   size container so analog and digital scales follow each span's real aspect. */
+.boardStacked .widgetClockShell {
+  container-type: size;
+}
+
+.boardStacked .widgetClockShell .widgetBody {
+  overflow: hidden;
+}
+
+.boardStacked .widgetClockShell .clockCard {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.boardStacked .widgetClockShell .clockCardAnalog,
+.boardStacked .widgetClockShell .clockCardAnalogOnly {
+  overflow: hidden;
+}
+
+.boardStacked .widgetClockShell .analogClock {
+  flex: 0 0 auto;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.boardStacked .widgetClockShell .digitalClock {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.boardStacked .widgetClockShell .clockTime {
+  max-width: 100%;
+  line-height: 0.95;
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+.boardStacked .stackedSpan1x1.widgetClockShell .widgetBody {
+  padding: 16cqb 7cqi 7cqb;
+}
+
+.boardStacked .stackedSpan1x1.widgetClockShell .clockCardAnalogOnly {
+  display: grid !important;
+  grid-template-columns: 1fr !important;
+  grid-template-rows: 1fr !important;
+  place-items: center;
+}
+
+.boardStacked .stackedSpan1x1.widgetClockShell .clockCardAnalogOnly .analogClock {
+  width: min(62cqi, 62cqb);
+  height: min(62cqi, 62cqb);
+}
+
+.boardStacked .stackedSpan1x2.widgetClockShell .widgetBody {
+  padding: 13cqb 8cqi 6cqb;
+}
+
+.boardStacked .stackedSpan1x2.widgetClockShell .clockCard.clockCardAnalog {
+  display: grid !important;
+  grid-template-columns: 1fr !important;
+  grid-template-rows: auto auto;
+  align-content: center;
+  justify-items: center;
+  gap: min(8cqi, 4.2cqb);
+  text-align: center;
+}
+
+.boardStacked .stackedSpan1x2.widgetClockShell .clockCard.clockCardAnalog .analogClock {
+  grid-column: 1;
+  grid-row: 1;
+  width: min(80cqi, 39cqb);
+  height: min(80cqi, 39cqb);
+}
+
+.boardStacked .stackedSpan1x2.widgetClockShell .clockCard.clockCardAnalog .digitalClock {
+  grid-column: 1;
+  grid-row: 2;
+  justify-items: center;
+  text-align: center;
+}
+
+.boardStacked .stackedSpan1x2.widgetClockShell .clockCard.clockCardAnalog .clockTime {
+  font-size: min(14cqi, 8.4cqb);
+}
+
+.boardStacked .stackedSpan1x2.widgetClockShell .clockCard.clockCardAnalog .clockDate {
+  display: none;
+}
+
+.boardStacked .stackedSpan2x1.widgetClockShell .widgetBody {
+  padding: 8cqb 4.6cqi 6cqb;
+}
+
+.boardStacked .stackedSpan2x1.widgetClockShell .clockCard.clockCardAnalog {
+  display: flex !important;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: min(6.4cqi, 15cqb);
+  grid-template-columns: none !important;
+  grid-template-rows: none !important;
+  text-align: left;
+}
+
+.boardStacked .stackedSpan2x1.widgetClockShell .clockCard.clockCardAnalog .analogClock {
+  flex: 0 0 min(33cqi, 76cqb);
+  width: min(33cqi, 76cqb);
+  height: min(33cqi, 76cqb);
+}
+
+.boardStacked .stackedSpan2x1.widgetClockShell .clockCard.clockCardAnalog .digitalClock {
+  display: grid;
+  flex: 0 1 auto;
+  align-content: center;
+  justify-items: start;
+}
+
+.boardStacked .stackedSpan2x1.widgetClockShell .clockCard.clockCardAnalog .clockTime {
+  font-size: min(10.4cqi, 36cqb);
+}
+
+.boardStacked .stackedSpan2x1.widgetClockShell .clockCard.clockCardAnalog .clockDate {
+  display: none;
+}
+
+.boardStacked .stackedSpan2x2.widgetClockShell .widgetBody {
+  padding: 11cqb 6cqi 7cqb;
+}
+
+.boardStacked .stackedSpan2x2.widgetClockShell .clockCard.clockCardAnalog {
+  display: grid !important;
+  grid-template-columns: 1fr !important;
+  grid-template-rows: auto auto;
+  align-content: center;
+  place-items: center;
+  gap: min(6cqi, 4.4cqb);
+  text-align: center;
+}
+
+.boardStacked .stackedSpan2x2.widgetClockShell .clockCard.clockCardAnalog .analogClock {
+  width: min(56cqi, 50cqb);
+  height: min(56cqi, 50cqb);
+}
+
+.boardStacked .stackedSpan2x2.widgetClockShell .clockCard.clockCardAnalog .digitalClock {
+  grid-column: 1;
+  grid-row: 2;
+  justify-items: center;
+  text-align: center;
+}
+
+.boardStacked .stackedSpan2x2.widgetClockShell .clockCard.clockCardAnalog .clockTime {
+  font-size: min(10.6cqi, 12cqb);
+}
+
+.boardStacked .stackedSpan2x2.widgetClockShell .clockCard.clockCardAnalog .clockDate {
+  display: none;
+}
+
+.boardStacked .stackedSpan3x1.widgetClockShell .widgetBody {
+  padding: 7cqb 3.6cqi 6cqb;
+}
+
+.boardStacked .stackedSpan3x1.widgetClockShell .clockCard.clockCardAnalog {
+  display: flex !important;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: min(11cqi, 22cqb);
+  grid-template-columns: none !important;
+  grid-template-rows: none !important;
+  text-align: left;
+}
+
+.boardStacked .stackedSpan3x1.widgetClockShell .clockCard.clockCardAnalog .analogClock {
+  flex: 0 0 min(21cqi, 78cqb);
+  width: min(21cqi, 78cqb);
+  height: min(21cqi, 78cqb);
+}
+
+.boardStacked .stackedSpan3x1.widgetClockShell .clockCard.clockCardAnalog .digitalClock {
+  display: grid;
+  flex: 0 1 auto;
+  align-content: center;
+  justify-items: start;
+}
+
+.boardStacked .stackedSpan3x1.widgetClockShell .clockCard.clockCardAnalog .clockTime {
+  font-size: min(7.9cqi, 38cqb);
+}
+
+.boardStacked .stackedSpan3x1.widgetClockShell .clockCard.clockCardAnalog .clockDate {
+  display: none;
+}
+
+.boardStacked .stackedSpan3x2.widgetClockShell .widgetBody {
+  padding: 10cqb 4.5cqi 8cqb;
+}
+
+.boardStacked .stackedSpan3x2.widgetClockShell .clockCard.clockCardAnalog {
+  display: grid !important;
+  grid-template-columns: minmax(0, 0.96fr) minmax(0, 1fr) !important;
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: min(4.6cqi, 9cqb);
+  overflow: hidden;
+  text-align: left;
+}
+
+.boardStacked .stackedSpan3x2.widgetClockShell .clockCard.clockCardAnalog .analogClock {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  justify-self: end;
+  width: min(37cqi, 66cqb);
+  height: min(37cqi, 66cqb);
+}
+
+.boardStacked .stackedSpan3x2.widgetClockShell .clockCard.clockCardAnalog .digitalClock {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: end;
+  justify-items: start;
+}
+
+.boardStacked .stackedSpan3x2.widgetClockShell .clockCard.clockCardAnalog .clockTime {
+  font-size: min(8.6cqi, 18cqb);
+}
+
+.boardStacked .stackedSpan3x2.widgetClockShell .clockCard.clockCardAnalog .clockDate {
+  grid-column: 2;
+  grid-row: 2;
+  display: block;
+  justify-self: start;
+  align-self: start;
+}
