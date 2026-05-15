@@ -2624,14 +2624,6 @@ export function PersonalMemoBoard() {
               </button>
             ) : null}
 
-            <button
-              aria-label="Remove widget"
-              className={styles.iconButton}
-              onClick={() => removeWidget(widget.id)}
-              type="button"
-            >
-              <Icon className={styles.iconSvg} name="trash" />
-            </button>
           </div>
         </header>
 
@@ -3363,7 +3355,7 @@ export function PersonalMemoBoard() {
 
           <div className={styles.settingsDangerRow}>
             <button
-              aria-label="Remove widget"
+              aria-label="Delete widget"
               className={styles.settingsRemoveButton}
               onClick={() => {
                 removeWidget(activeSettingsWidget.id);
@@ -3372,7 +3364,6 @@ export function PersonalMemoBoard() {
               type="button"
             >
               <span aria-hidden="true">-</span>
-              Remove widget
             </button>
           </div>
         </section>

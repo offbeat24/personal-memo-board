@@ -14,3 +14,4 @@
 - 2026-05-12: board-home 리디자인을 위해 `lazyweb-design-improve` 리포트를 `.lazyweb/design-improve/board-home-2026-05-12/`에 기록했다.
 - 2026-05-12: 상단 분위기판, 갤러리형 테마 chooser, 신규 `sunrise`/`harbor` 테마, 위젯 표면 재설계를 구현했다.
 - 2026-05-15: 스택드 시계 위젯의 `1x1`, `1x2`, `2x1`, `2x2`, `3x1`, `3x2` 스팬을 위젯 컨테이너 비율 단위로 재조정하고 각 스팬별 브라우저 증거를 `artifacts/evidence/BOOTSTRAP-001/clock-span-*.png`에 기록했다.
+- 2026-05-15: 위젯 카드 헤더의 직접 삭제 버튼을 제거하고, 설정 패널의 위젯 삭제 액션을 텍스트 없는 원형 `-` 버튼으로 정리했다.
