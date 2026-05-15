@@ -3235,6 +3235,14 @@ export function PersonalMemoBoard() {
 
                 {todoCalendarOpen ? (
                   <section className={styles.contentModalCalendarExpansion} aria-label="ToDo 날짜 선택">
+                    <button
+                      aria-label="Collapse date picker"
+                      className={styles.calendarCollapseButton}
+                      onClick={() => setTodoCalendarOpen(false)}
+                      type="button"
+                    >
+                      <Icon className={styles.iconSvg} name="collapse" />
+                    </button>
                     <DayPicker
                       aria-label="ToDo 날짜 선택"
                       className={styles.todoDatePicker}
