@@ -62,6 +62,17 @@
 - 브랜드나 콘텐츠 테마상 다른 글꼴이 더 적합한 경우에만 예외를 허용한다.
 - 예외를 적용하면 이 문서에 이유, 적용 범위, 대체 폰트를 함께 기록한다.
 
+## 레이아웃 캐릭터
+
+- 첫 화면은 사용자의 개인 보드라는 감각을 먼저 만들고, 그 다음에 utility가 자연스럽게 따라오게 한다.
+- sign-in과 board-home 모두 하나의 primary action이 화면의 주도권을 가져야 한다.
+- 개인적이고 따뜻한 인상을 살리되, 위젯을 촘촘한 비즈니스형 대시보드처럼 쌓아 올리지 않는다.
+
+## 표면 전략
+
+- 큰 보드 표면과 종이성 surface가 전체 장면을 만들고, 작은 card 반복은 보조 역할에 머문다.
+- memo, markdown, link, weather 카드가 각각 다른 재질감을 가질 수 있어도, 읽기 대비는 하나의 체계로 통일한다.
+
 ## 비주얼 초안 생성 절차
 
 - 웹 디자인 구현 전에 Codex가 이미지 기반 비주얼 초안을 먼저 만든다.
@@ -74,3 +85,30 @@
 - direction: subtle paper, pin, cork, tape, and desk-material cues rather than heavy illustration
 - illustration: minimal decorative accents only
 - texture_rule: textures should enrich the surface but never lower text contrast
+
+## 이미지 처리 전략
+
+- 이미지나 텍스처는 tactile 분위기를 강화하되, 정보 계층을 대신하지 않는다.
+- board-home의 시선 유도는 질감보다 layout thesis와 widget hierarchy가 맡아야 한다.
+
+## 섹션 리듬
+
+- sign-in은 짧고 설득력 있게, board-home은 여유롭고 자기 소유감 있게 시작한다.
+- 첫 화면 이후에만 위젯 밀도와 설명 밀도를 올리고, first view는 숨 쉴 공간을 남긴다.
+
+## 대비 전략
+
+- contrast는 CTA, 중요한 메모, 현재 시간/날씨처럼 glanceable 정보에 우선 배정한다.
+- 모든 widget을 동일 강도로 띄우지 않고, primary와 supporting surface의 단계 차를 분명히 둔다.
+
+## 반복할 시그니처 모티프
+
+- pinned paper, soft shadow, tape-like edge, cork or desk texture 같은 tactile 모티프를 제한적으로 반복한다.
+- 모티프는 장식 자체보다 “내 보드”라는 기억성을 만드는 데 써야 한다.
+
+## 기본값으로 굳어지면 안 되는 패턴
+
+- generic SaaS dashboard chrome
+- 의미 없는 3열 feature card grid
+- noisy widget overload with tiny cards
+- dark glossy productivity UI that tactile metaphor를 지워버리는 상태

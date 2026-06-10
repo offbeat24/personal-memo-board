@@ -87,6 +87,43 @@
 - 이미지 생성 초안, 이미지 해석, 스크린샷 기반 시각 판단은 최신 상위 모델을 우선 사용한다. 현재 기본값은 `gpt-5.5`다.
 - 필요한 경우 생성 이미지를 실제 UI 자산으로 활용하고, 브라우저 리뷰에서 초안과 구현 결과를 대조한다.
 
+## UI 작업 유형 규칙
+
+- 현재 task의 ui_work_type: ui-foundation
+- design_phase_required: True
+- layout_exploration_required: True
+- visual_concepts_required: True
+- browser_fidelity_review_required: False
+- `ui-foundation`, `ui-new-screen`: intent brief, layout exploration, visual concepts, concept image 계획이 구현 전에 필요하다.
+- `ui-surface-refresh`: 최소 1개의 비교 방향과 선택한 thesis가 필요하다.
+- `ui-narrow-edit`: 큰 탐색보다 유지 범위와 금지 범위 고정이 우선이다.
+
+## UI 의사결정 앵커
+
+- primary screen: {'id': 'sign-in', 'purpose': 'let users understand why signing in matters and enter the product with minimal friction', 'key_sections': ['value proposition summary', 'social login entry point', 'note about sync and persistence'], 'primary_actions': ['continue with Google', 'continue as guest only if product strategy later allows local-only mode'], 'notes': ['first release should optimize for fast Google sign-in over many auth choices']}
+- chosen layout thesis: 첫 화면에서 하나의 핵심 행동을 소유하게 하고, 보조 utility는 신뢰 형성 뒤에 펼치는 editorial 구조로 시작한다.
+- chosen visual thesis: cork board inspired homepage with pinned notes, paper textures, subtle shadows, and optional cleaner themes for users who want a less literal interpretation 방향을 유지하면서 generic SaaS gradient와 과밀한 카드 상단 구성을 피한다.
+- rejected alternatives:
+- [방향 A] 구조 요약: 하나의 dominant hero가 감정적 몰입을 만들고, utility는 fold 아래로 미룬다.
+- 섹션 순서: 가치 제안 -> 핵심 행동 -> proof -> 보조 구조
+- [방향 B] 구조 요약: utility를 더 빨리 노출하되, 첫 화면의 dominant action은 여전히 하나로 유지한다.
+- 섹션 순서: 가치 제안 -> 즉시 사용 가능한 utility -> proof -> 세부 설명
+- [선택 방향] 선택한 방향: A 또는 B
+- 선택 이유: 사용자 행동, 브랜드 의도, 차별화, 반응형 안정성 기준으로 적는다.
+- [비주얼 컨셉 A] 연결된 레이아웃 방향: A
+- typography 동작: 헤드라인은 명확한 위계, 본문은 과장 없이 읽기 우선
+- [비주얼 컨셉 B] 연결된 레이아웃 방향: B
+- typography 동작: 설명과 utility를 빨리 읽히게 하되 headline의 장악력은 유지한다.
+- [선택 컨셉] 선택한 컨셉: A 또는 B
+- 선택 이유: 브랜드 톤, 차별화, 구현 가능성, 모바일 보존 가능성 기준으로 적는다.
+- implementation invariants:
+- [첫 화면 구성 규칙] sign-in과 board-home 모두 첫 화면에서 한 개의 primary action이 읽혀야 한다.
+- board-home first view에서는 사용자가 “이건 내 보드다”라고 느낄 수 있는 dominant visual anchor가 있어야 한다.
+- [리듬과 여백 규칙] 여백은 실제 코르크보드나 책상 위의 숨 쉴 공간처럼 느껴져야 한다.
+- 큰 여백은 hierarchy payoff가 있을 때만 허용하고, 단순히 빈 공간으로 남겨두지 않는다.
+- [디테일 폴리시 전환 기준] chosen layout thesis와 visual thesis가 board-home 또는 sign-in의 first view에서 분명하면 구조 변경을 멈춘다.
+- 이후 반복은 spacing, typography, widget emphasis, interaction polish, responsive tuning 중심으로 제한한다.
+
 ## UI 수정 운영 기준
 
 - UI 수정 요청은 가능하면 `docs/design/ui-edit-brief.kr.md`에 구조화해 유지할 것, 바꿀 것, 금지할 것을 먼저 고정한다.
@@ -121,6 +158,28 @@
 - 브랜드나 콘텐츠 테마상 다른 글꼴이 더 적합한 경우에만 예외를 허용한다.
 - [비주얼 초안 생성 절차] 웹 디자인 구현 전에 Codex가 이미지 기반 비주얼 초안을 먼저 만든다.
 - 초안은 첫 화면, 핵심 상태, 모바일 대응 중 작업 범위에 필요한 장면을 포함한다.
+- [목적] 이 문서는 serious UI 작업에서 구현 전에 화면의 목적, 사용자 기대, 핵심 행동을 고정하기 위한 출발점이다.
+- 레이아웃 탐색과 비주얼 컨셉은 이 문서의 문제 정의를 풀기 위한 수단으로 취급한다.
+- [기본 작업 분류] `ui-foundation`: 제품의 첫 인상, 핵심 톤, 정보 계층, 첫 화면 구조를 새로 고정하는 작업
+- `ui-new-screen`: 기존 제품 안에 새로운 주요 화면을 추가하는 작업
+- [공통 입력] 대상 화면: 첫 화면 또는 핵심 플로우의 첫 장면
+- primary action: 화면이 가장 먼저 유도해야 하는 행동 1개
+- [방향 A] 구조 요약: 하나의 dominant hero가 감정적 몰입을 만들고, utility는 fold 아래로 미룬다.
+- 섹션 순서: 가치 제안 -> 핵심 행동 -> proof -> 보조 구조
+- [방향 B] 구조 요약: utility를 더 빨리 노출하되, 첫 화면의 dominant action은 여전히 하나로 유지한다.
+- 섹션 순서: 가치 제안 -> 즉시 사용 가능한 utility -> proof -> 세부 설명
+- [레이아웃 테제] 예: “한 화면에 하나의 행동만 남기고, 나머지 utility는 신뢰 형성 뒤에 펼치는 editorial landing 구조.”
+- [generic 회피 선언] 피할 구조 1: interchangeable centered gradient hero
+- 피할 구조 2: generic 3-column feature card grid
+- [비주얼 컨셉 A] 연결된 레이아웃 방향: A
+- typography 동작: 헤드라인은 명확한 위계, 본문은 과장 없이 읽기 우선
+- [비주얼 컨셉 B] 연결된 레이아웃 방향: B
+- typography 동작: 설명과 utility를 빨리 읽히게 하되 headline의 장악력은 유지한다.
+- [비주얼 테제] 예: “Warm paper-like surfaces, disciplined typography, and decisive accents that avoid glossy SaaS polish.”
+- [컨셉 이미지 계획] 데스크톱 1안 이미지 경로
+- 데스크톱 2안 이미지 경로
+- [구현 번역 노트] dominant layout thesis
+- key spacing relationships
 - [레이아웃 원칙] the board should feel open and user-owned rather than tightly templated
 - default layout should be calm enough to function as a browser homepage
 - [컴포넌트 규칙] widgets must be easy to move and resize with clear affordances
@@ -142,6 +201,12 @@
 
 ### prompting
 
+- [목적] 이 템플릿은 첫 랜딩, 첫 대시보드, 핵심 신규 화면처럼 구조와 비주얼 언어를 먼저 결정해야 하는 UI 작업에 쓴다.
+- 코드 구현보다 앞서 intent brief, layout exploration, visual concepts, concept-image plan을 고정하게 만드는 것이 목적이다.
+- [사용 방법] `ui-foundation` 또는 `ui-new-screen` task에서 사용한다.
+- 구현 전에 최소 2개의 구조 방향과 2개의 비주얼 컨셉을 비교한 뒤 하나를 선택한다.
+- [프롬프트 템플릿] ```text
+- 다음 문서를 먼저 읽고 그 기준 안에서만 작업한다.
 - [목적] 이 템플릿은 UI 수정 요청을 넓은 재해석이 아니라 좁은 변경으로 유도하기 위한 작업용 프롬프트 틀이다.
 - 프롬프트만으로 통제하지 않고, `docs/design/ui-edit-brief.kr.md`, `docs/design/browser-review.kr.md`, `docs/prompting/prompt-context.kr.md`와 함께 사용한다.
 - [사용 방법] 한 번에 한 화면 또는 한 플로우만 대상으로 쓴다.
@@ -197,6 +262,9 @@
 - 최신 근거 순서: `AGENTS.md` -> `service.yaml` -> `docs/prompting/prompt-context.kr.md` -> 상세 설계 문서
 - 디자인 추정이 필요하면 디자인 문서와 브라우저 리뷰 기준을 먼저 확인한다.
 - UI 수정 요청에서는 무엇을 바꾸지 말아야 하는지부터 선언하고, 한 화면, 한 의도, 한 검증 루프로 잘게 나눈다.
+- serious UI 작업에서는 코드보다 먼저 intent brief, layout exploration, visual concepts, concept images를 정리한다.
+- first pass에서 chosen thesis가 충분히 강해야 이후 반복이 detail polish로 수렴한다.
+- same-category reference와 cross-category reference를 모두 확인하고 generic fallback을 명시적으로 거부한다.
 - UI 구현 전 Codex가 이미지 기반 비주얼 초안을 만들고, 기본 폰트는 국문 Pretendard와 영문 Inter를 사용한다.
 - deck 내부 문서와 충돌하는 오래된 기억이나 일반론보다 현재 repo 문서를 우선한다.
 
