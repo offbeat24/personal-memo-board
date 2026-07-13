@@ -36,6 +36,8 @@
   padding: 0;
   color: var(--page-text);
   background:
+    radial-gradient(circle at 76% 18%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 24rem),
+    radial-gradient(circle at 18% 24%, rgba(255, 250, 238, 0.68), transparent 22rem),
     radial-gradient(circle at top left, rgba(255, 248, 237, 0.5), transparent 28%),
     var(--board-bg);
   background-attachment: fixed;
@@ -227,8 +229,21 @@
 }
 
 .headerCopy {
+  display: grid;
+  gap: 0.62rem;
   min-width: 0;
-  width: min(36rem, calc(100vw - 8rem));
+  width: min(42rem, calc(100vw - 8rem));
+  padding: 0.95rem 1.05rem;
+  border: 1px solid color-mix(in srgb, var(--surface-border) 74%, rgba(255, 255, 255, 0.42));
+  border-radius: 1.35rem;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.58), rgba(255, 248, 237, 0.24)),
+    color-mix(in srgb, var(--surface) 84%, transparent);
+  box-shadow:
+    0 18px 44px rgba(49, 36, 23, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.56);
+  backdrop-filter: blur(18px);
+  pointer-events: auto;
 }
 
 .headerEyebrow {
@@ -252,10 +267,10 @@
 .headerTitle {
   margin: 0;
   font-family: var(--font-body);
-  font-size: clamp(1.25rem, 1.8vw, 1.7rem);
+  font-size: clamp(1.45rem, 2.3vw, 2.35rem);
   font-weight: 800;
-  letter-spacing: 0;
-  line-height: 1;
+  letter-spacing: -0.045em;
+  line-height: 0.96;
   min-width: 0;
   max-width: 100%;
 }
@@ -267,6 +282,36 @@
   font-size: 0.86rem;
   font-weight: 700;
   line-height: 1.2;
+}
+
+.headerNarrative {
+  max-width: 34rem;
+  margin: 0;
+  color: color-mix(in srgb, var(--page-text) 76%, transparent);
+  font-size: clamp(0.92rem, 1.1vw, 1.02rem);
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.headerReferenceRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.headerReferenceRow span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.8rem;
+  border-radius: 999px;
+  padding: 0.35rem 0.62rem;
+  background: color-mix(in srgb, var(--accent-soft) 68%, rgba(255, 255, 255, 0.52));
+  color: var(--accent-strong);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-strong) 12%, transparent);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .themeCardEyebrow {
@@ -518,23 +563,63 @@
 }
 
 .boardFrame {
+  position: relative;
   width: 100%;
   max-width: 100%;
   margin: 0;
 }
 
+.boardFrame::before,
+.boardFrame::after {
+  position: fixed;
+  z-index: 0;
+  content: "";
+  pointer-events: none;
+}
+
+.boardFrame::before {
+  top: 6.2rem;
+  right: 4vw;
+  width: 13rem;
+  height: 7rem;
+  border-radius: 1.35rem;
+  background:
+    linear-gradient(135deg, rgba(255, 248, 228, 0.56), rgba(255, 219, 173, 0.28)),
+    color-mix(in srgb, var(--note-paper) 72%, white);
+  box-shadow:
+    0 18px 34px rgba(70, 47, 27, 0.12),
+    inset 0 0 0 1px rgba(117, 79, 43, 0.08);
+  transform: rotate(3deg);
+}
+
+.boardFrame::after {
+  right: 7vw;
+  bottom: 5.6rem;
+  width: 7rem;
+  height: 7rem;
+  border-radius: 999px;
+  background:
+    radial-gradient(circle at 42% 36%, rgba(255, 255, 255, 0.76), transparent 0.9rem),
+    color-mix(in srgb, var(--accent) 62%, white);
+  box-shadow: 0 18px 36px color-mix(in srgb, var(--accent-strong) 16%, transparent);
+  opacity: 0.36;
+}
+
 .board {
   position: relative;
+  z-index: 1;
   overflow: hidden;
   width: 100%;
   min-height: 100vh;
   min-height: 100dvh;
   border: 0;
   border-radius: 0;
-  padding: 5rem 1.2rem 6rem;
-  background: transparent;
+  padding: 7.2rem 1.2rem 6rem;
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.14) 1px, transparent 1px),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.12) 1px, transparent 1px);
   background-position: center;
-  background-size: cover;
+  background-size: 4.2rem 4.2rem;
   box-shadow: none;
   transition:
     background 180ms ease,
@@ -2448,7 +2533,8 @@
   }
 
   .headerCopy {
-    width: min(36rem, calc(100vw - 8rem));
+    width: min(34rem, calc(100vw - 8rem));
+    padding: 0.82rem 0.9rem;
   }
 
   .themeDock {
@@ -2466,13 +2552,13 @@
   }
 
   .boardStacked {
-    padding-top: 5.8rem;
+    padding-top: 8.8rem;
   }
 
   .board {
     width: 100%;
     max-width: 100%;
-    padding: 5.8rem 1rem 6rem;
+    padding: 8.8rem 1rem 6rem;
   }
 
   .boardStacked .linkWidget {
@@ -2534,6 +2620,23 @@
     display: none;
   }
 
+  .headerCopy {
+    gap: 0.45rem;
+    width: min(25rem, calc(100vw - 5.6rem));
+    padding: 0.72rem 0.78rem;
+    border-radius: 1.05rem;
+  }
+
+  .headerNarrative {
+    max-width: 18rem;
+    font-size: 0.82rem;
+    line-height: 1.35;
+  }
+
+  .headerReferenceRow {
+    display: none;
+  }
+
   .themePanel {
     left: auto;
     right: 0;
@@ -2591,7 +2694,7 @@
   }
 
   .boardStacked {
-    padding-top: 6.6rem;
+    padding-top: 9.8rem;
   }
 
 }

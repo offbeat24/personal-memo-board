@@ -23,3 +23,6 @@
 
 - 첫 구현 루프에서는 어떤 검증이 자동화로 승격될지 기록한다.
 - 반복되는 실수는 문서가 아니라 hook, script, CI 규칙으로 승격한다.
+- 2026-05-22: 브랜치명에 task id를 강제하지 않는 쪽이 실제 작업 브랜치(`feature/theme-refresh`)와 더 잘 맞았다. task id는 문서와 run report에서 관리하는 방식으로 유지한다.
+- 2026-05-22: 프롬프트/구조 감사 모델 승격은 문서 문구뿐 아니라 `.codex` 에이전트와 prompt context 생성 로직에도 같이 전파해야 한다.
+- 2026-07-13: 기존 deck 서비스에 새 UI 초기설정을 전파할 때는 문서 복사만으로 부족하다. `service.yaml`, task-pack, manifest, harness 검증, prompt context 생성 로직까지 같이 올려야 후속 작업에서 기준이 유지된다.

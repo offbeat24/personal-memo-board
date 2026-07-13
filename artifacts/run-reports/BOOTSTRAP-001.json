@@ -17,7 +17,23 @@
     ".node-version",
     ".gitignore",
     "README.md",
-    "docs/build-journal.kr.md"
+    "AGENTS.md",
+    ".codex/",
+    "docs-manifest.json",
+    "docs/build-journal.kr.md",
+    "docs/architecture/why.kr.md",
+    "docs/operations/model-routing.kr.md",
+    "docs/operations/prompt-policy.kr.md",
+    "docs/prompting/prompt-context.kr.md",
+    "docs/retrospectives/harness-feedback.kr.md",
+    "scripts/harness.py",
+    "DESIGN.md",
+    "docs/design/design-reference-selection.kr.md",
+    "docs/design/art-direction.kr.md",
+    "docs/prompting/ui-foundation-prompt-template.kr.md",
+    "docs/prompting/ui-edit-prompt-template.kr.md",
+    "task-pack.json",
+    "docs-manifest.json"
   ],
   "verification_results": [
     {
@@ -49,6 +65,36 @@
       "name": "todo_date_add_calendar_review",
       "status": "passed",
       "details": "Verified date-specific ToDo lists in the in-app browser: tapping the ToDo widget body opens the base detail/add modal, the add input has no placeholder text, and tapping the date button expands @daypicker/react inside the same dialog with only one ToDo dialog present."
+    },
+    {
+      "name": "harness_policy_sync",
+      "status": "passed",
+      "details": "Propagated HQ prompt/system structure audit routing and task-id-free branch naming into the service harness files."
+    },
+    {
+      "name": "design_reference_migration",
+      "status": "passed",
+      "details": "Added DESIGN.md, design-reference-selection, oh-my-design/getdesign.md candidates, and selected Heptabase/Airbnb axes for Personal Memo Board."
+    },
+    {
+      "name": "pre_task",
+      "status": "passed",
+      "details": "Ran python3 scripts/harness.py pre-task after the UI reference migration."
+    },
+    {
+      "name": "typecheck_after_ui_reference_refresh",
+      "status": "passed",
+      "details": "Ran npm run typecheck after UI reference and first-view styling changes."
+    },
+    {
+      "name": "production_build_after_ui_reference_refresh",
+      "status": "passed",
+      "details": "Ran npm run build after UI reference and first-view styling changes."
+    },
+    {
+      "name": "desktop_mobile_reference_review",
+      "status": "passed",
+      "details": "Captured desktop and mobile first-view screenshots with local Chrome; both rendered without horizontal overflow. Local dev console included React/HMR logs and one non-blocking 404 resource console entry."
     }
   ],
   "evidence_paths": [
@@ -59,7 +105,10 @@
     "artifacts/evidence/BOOTSTRAP-001/clock-span-3x1.png",
     "artifacts/evidence/BOOTSTRAP-001/clock-span-3x2.png",
     "artifacts/evidence/BOOTSTRAP-001/todo-modal-scroll-18-items.png",
-    "artifacts/evidence/BOOTSTRAP-001/todo-inline-calendar-dom.txt"
+    "artifacts/evidence/BOOTSTRAP-001/todo-inline-calendar-dom.txt",
+    "artifacts/evidence/BOOTSTRAP-001/design-reference-desktop-first-view.png",
+    "artifacts/evidence/BOOTSTRAP-001/design-reference-mobile-first-view.png",
+    "artifacts/evidence/BOOTSTRAP-001/design-reference-browser-review.json"
   ],
   "failures": [],
   "handoff_notes": [
@@ -67,11 +116,14 @@
     "Stacked analog clock span review evidence was captured at 590px width; broader desktop/mobile regression passes should still be repeated before a release handoff.",
     "Use Node 20.19.6 LTS before any npm command in this repository.",
     "ToDo detail modal now uses a fixed blurred backdrop, centered dialog, interactive checkboxes, and internal list scrolling for longer todo lists.",
-    "ToDo now stores items by widget and date, supports adding items from the base modal, and expands @daypicker/react inline inside that modal from the date label."
+    "ToDo now stores items by widget and date, supports adding items from the base modal, and expands @daypicker/react inline inside that modal from the date label.",
+    "Branch names no longer include task ids; keep one active exec plan or pass --task-id explicitly when multiple active plans exist.",
+    "Prompt/system structure audits now route to gpt-5.5 across AGENTS, .codex agents, operating docs, and prompt context generation.",
+    "UI improvements now start from DESIGN.md plus docs/design/design-reference-selection.kr.md, with oh-my-design and getdesign.md candidates recorded in service.yaml."
   ],
   "next_actions": [
     "Add Google auth and persisted board storage.",
     "Replace mock weather data with a real weather integration and location preferences.",
-    "Run browser review for desktop and mobile and record evidence under artifacts/evidence/BOOTSTRAP-001/."
+    "Investigate the non-blocking local dev 404 console entry if it appears in production or release browser review."
   ]
 }

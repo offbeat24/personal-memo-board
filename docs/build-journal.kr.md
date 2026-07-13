@@ -17,3 +17,7 @@
 - 2026-05-15: 위젯 카드 헤더의 직접 삭제 버튼을 제거하고, 설정 패널의 위젯 삭제 액션을 텍스트 없는 원형 `-` 버튼으로 정리했다.
 - 2026-05-15: ToDo 상세 보기를 배경 blur가 있는 중앙 모달로 바꾸고, 체크 가능한 항목과 18개 항목 내부 스크롤 증거를 `artifacts/evidence/BOOTSTRAP-001/todo-modal-scroll-18-items.png`에 기록했다.
 - 2026-05-15: ToDo를 날짜별 리스트로 확장하고, 위젯 본문 클릭 시 기본 상세/추가 모달이 열리며 날짜 버튼을 누르면 같은 모달 안에서 `@daypicker/react` 달력이 확장되도록 정리했다. 브라우저 DOM 증거는 `artifacts/evidence/BOOTSTRAP-001/todo-inline-calendar-dom.txt`에 기록했다.
+- 2026-05-22: HQ의 프롬프트/구조 감사 `gpt-5.5` 승격 정책과 task id 없는 브랜치 규칙을 메모보드 하네스 문서, Codex 설정, `scripts/harness.py`에 반영했다.
+- 2026-07-13: HQ의 DESIGN.md 레퍼런스 선택 방식을 메모보드에 전파하고, `oh-my-design heptabase`와 `getdesign.md Airbnb`를 primary/secondary 기준으로 고정했다.
+- 2026-07-13: 첫 화면 헤더와 보드 표면을 공간적 캔버스, 따뜻한 종이 표면, 조용한 utility 방향으로 리워크했다.
+- 2026-07-13: HQ의 새 모델 라우팅 기준을 메모보드에 전파하고, 기본 리드 `gpt-5.5`, 하위 worker 바닥 `gpt-5.4`, 고성능 승격 `gpt-5.6`으로 Codex 설정과 운영 문서를 동기화했다.

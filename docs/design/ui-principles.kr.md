@@ -8,6 +8,32 @@
 - mobile should preserve personalization without forcing the desktop board into an unusable miniature
 - empty space should feel intentional, like a real board with room to add more
 
+## 첫 화면 구성 규칙
+
+- sign-in과 board-home 모두 첫 화면에서 한 개의 primary action이 읽혀야 한다.
+- board-home first view에서는 사용자가 “이건 내 보드다”라고 느낄 수 있는 dominant visual anchor가 있어야 한다.
+- utility를 일찍 보여주더라도, first view가 generic widget summary panel처럼 평평해지면 실패로 본다.
+
+## 밀도 상승 규칙
+
+- 첫 화면은 넓고 읽기 쉬워야 하며, density는 아래 섹션이나 board 내부 상호작용에서 단계적으로 올린다.
+- widget 수가 많아져도 spacing과 grouping으로 밀도를 제어하고, card 반복으로만 해결하지 않는다.
+
+## 데스크톱에서 모바일로의 번역 규칙
+
+- 데스크톱의 보드 감각은 모바일에서 같은 thesis를 가진 세로 흐름으로 번역한다.
+- 모바일에서 데스크톱 board를 축소 복제하지 말고, 핵심 메모와 primary action을 먼저 보여주는 순서로 재배치한다.
+
+## 섹션 시퀀싱 규칙
+
+- sign-in은 가치 제안 -> 신뢰 -> 진입 행동 순서로 읽혀야 한다.
+- board-home은 분위기와 personal ownership -> 즉시 쓰는 widget -> 보조 utility 순서로 읽히게 한다.
+
+## 리듬과 여백 규칙
+
+- 여백은 실제 코르크보드나 책상 위의 숨 쉴 공간처럼 느껴져야 한다.
+- 큰 여백은 hierarchy payoff가 있을 때만 허용하고, 단순히 빈 공간으로 남겨두지 않는다.
+
 ## 컴포넌트 규칙
 
 - widgets must be easy to move and resize with clear affordances
@@ -15,6 +41,11 @@
 - personalization controls should stay understandable even when powerful
 - weather and clock widgets should support glanceable reading first
 - markdown cards should maintain typographic hierarchy without looking like a document editor
+
+## 컴포넌트 반복 제한
+
+- 같은 크기, 같은 표면, 같은 장식의 widget이 반복되어 보드를 무표정한 grid로 만들면 안 된다.
+- 반복이 필요하면 content priority나 material contrast로 차이를 만든다.
 
 ## 모션 원칙
 
@@ -45,13 +76,21 @@
 - 사용성 후퇴를 허용하지 않는다. 클릭 경로 증가, 정보 계층 약화, 가독성 저하, 모바일 오버플로, CTA 발견성 저하가 생기면 수정안을 다시 좁힌다.
 - "더 좋아 보이게" 같은 추상 목표보다 요청 반영 여부와 부작용 여부를 분리해 판단한다.
 
+## 디테일 폴리시 전환 기준
+
+- chosen layout thesis와 visual thesis가 board-home 또는 sign-in의 first view에서 분명하면 구조 변경을 멈춘다.
+- 이후 반복은 spacing, typography, widget emphasis, interaction polish, responsive tuning 중심으로 제한한다.
+- browser review 판정이 `layout-stable`이 아니면 detail polish 단계로 넘어가지 않는다.
+
 ## 디자인 evidence 체크
 
 - 비주얼 초안 이미지 또는 생성 프롬프트 경로
+- 선택한 layout thesis와 visual thesis
 - UI 수정 전 기준 스크린샷
 - 모바일 첫 화면 스크린샷
 - 데스크톱 첫 화면 스크린샷
 - 초안 대비 구현 차이 메모
+- why this is not generic 메모
 - 요청 반영 여부 메모
 - 사용성 부작용 여부 메모
 - CTA 계층과 여백 일관성 메모

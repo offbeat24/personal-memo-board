@@ -40,3 +40,7 @@
 
 - 첫 구현은 기본 스택 가정을 깨지 않는 범위에서 시작한다.
 - 구조 변경이 필요하면 이 문서에 사유와 기대효과를 함께 남긴다.
+- 2026-05-22: 브랜치명은 `feature/theme-refresh`처럼 작업 의도만 담고, task id는 active exec plan, `task-pack.json`, run report에 남기도록 정리했다. 이렇게 하면 브랜치명 변경 없이도 하네스 산출물이 작업 식별을 계속 담당한다.
+- 2026-05-22: 프롬프트/구조 감사는 AGENTS, `.codex`, 계약, 스크립트, 정책 문서를 함께 판단하므로 고성능 승격 대상으로 명시했다.
+- 2026-07-13: UI 품질 개선은 코드만 바꾸지 않고 `DESIGN.md`, `design-reference-selection`, `service.yaml` branding fields, `task-pack.json`, `docs-manifest.json`, `scripts/harness.py`를 함께 갱신해 다음 UI 작업에도 같은 기준이 적용되게 했다.
+- 2026-07-13: 대화형 모델의 최하위 기준을 `gpt-5.4`로 올리고, 기본 리드는 `gpt-5.5`, 계획·감사·최종리뷰 같은 고성능 판단은 `gpt-5.6`으로 승격하도록 정리했다.
