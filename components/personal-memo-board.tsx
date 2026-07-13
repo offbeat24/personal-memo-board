@@ -2987,10 +2987,16 @@ export function PersonalMemoBoard() {
     <main className={`${styles.page} ${themeClassName(theme)}`}>
       <header className={styles.pageHeader}>
         <div className={styles.headerCopy}>
-          <p className={styles.headerEyebrow}>Personal dashboard</p>
+          <p className={styles.headerEyebrow}>Personal memo board</p>
           <div className={styles.headerTitleRow}>
             <h1 className={styles.headerTitle}>{dashboardOwnerName}의 보드</h1>
             <p className={styles.headerSubtitle}>{headerDate}</p>
+          </div>
+          <p className={styles.headerNarrative}>메모, 링크, 시간, 날씨를 한 장의 보드 위에 정리하는 개인 시작 화면</p>
+          <div className={styles.headerReferenceRow} aria-label="Design direction">
+            <span>Spatial canvas</span>
+            <span>Warm paper</span>
+            <span>Quiet utility</span>
           </div>
         </div>
 

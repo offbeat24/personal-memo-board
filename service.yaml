@@ -256,6 +256,34 @@ branding:
   - fridge memo board used as a daily household dashboard
   - editorial desktop surfaces with gentle material contrast
   - stationery desk setups where paper and tools feel arranged rather than cluttered
+  design_reference_candidates:
+  - source: oh-my-design
+    name: heptabase
+    fit: spatial knowledge boards, card clustering, and calm personal organization map well to a user-owned memo board
+    use_for: board spatiality, card grouping, gentle hierarchy, and room-to-grow canvas behavior
+    risk: copying a knowledge-work product too closely could make the homepage feel analytical instead of daily and personal
+  - source: oh-my-design
+    name: notion
+    fit: editorial spacing and lightweight content blocks match markdown cards and daily notes
+    use_for: typography rhythm, readable content blocks, and calm utility copy
+    risk: too much Notion-like minimalism would weaken the tactile cork-board metaphor
+  - source: getdesign.md
+    name: Airbnb
+    fit: warm lifestyle surfaces and approachable personal utility fit a homepage that should feel familiar
+    use_for: warmth, lifestyle tone, softer surfaces, and friendly onboarding voice
+    risk: travel-marketplace patterns should not leak into widget-heavy productivity flows
+  - source: getdesign.md
+    name: Notion
+    fit: content-first hierarchy and modular blocks fit notes, links, markdown, clock, and weather widgets
+    use_for: modular component hierarchy, typography clarity, and low-friction controls
+    risk: flat document UI would make the board feel less spatial and less owned
+  selected_design_reference:
+    primary: oh-my-design heptabase
+    secondary: getdesign.md Airbnb
+    rationale: combine Heptabase-like spatial ownership with Airbnb-like warmth so the board feels personal and useful rather than corporate or generic
+    layout: use spatial canvas hierarchy, clustered widgets, and visible room for user arrangement
+    visual: use cork, paper, pin, shadow, and warm lifestyle surfaces with sharper text contrast
+    voice: use calm personal homepage language that explains sync and customization without enterprise productivity jargon
   anti_references:
   - generic SaaS dashboard chrome
   - noisy widget overload with tiny cards

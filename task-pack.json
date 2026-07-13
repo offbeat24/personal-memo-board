@@ -22,10 +22,12 @@
   "visual_thesis": "cork board inspired homepage with pinned notes, paper textures, subtle shadows, and optional cleaner themes for users who want a less literal interpretation 방향을 유지하면서 generic SaaS gradient와 과밀한 카드 상단 구성을 피한다.",
   "must_read": [
     "AGENTS.md",
+    "DESIGN.md",
     "docs/exec-plans/active/BOOTSTRAP-001.kr.md",
     "docs/product/product-spec.kr.md",
     "docs/prompting/prompt-context.kr.md",
     "docs/design/art-direction.kr.md",
+    "docs/design/design-reference-selection.kr.md",
     "docs/design/ui-intent-brief.kr.md",
     "docs/design/layout-exploration.kr.md",
     "docs/design/visual-concepts.kr.md",
@@ -48,9 +50,11 @@
     "python3 scripts/harness.py ci"
   ],
   "docs_required": [
+    "DESIGN.md",
     "docs/exec-plans/active/BOOTSTRAP-001.kr.md",
     "docs/prompting/prompt-context.kr.md",
     "docs/design/art-direction.kr.md",
+    "docs/design/design-reference-selection.kr.md",
     "docs/design/ui-intent-brief.kr.md",
     "docs/design/layout-exploration.kr.md",
     "docs/design/visual-concepts.kr.md",

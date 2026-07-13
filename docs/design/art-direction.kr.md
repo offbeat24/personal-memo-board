@@ -20,6 +20,22 @@
 - editorial desktop surfaces with gentle material contrast
 - stationery desk setups where paper and tools feel arranged rather than cluttered
 
+## DESIGN.md 레퍼런스 후보
+
+- `oh-my-design heptabase`: spatial knowledge boards, card clustering, calm personal organization이 user-owned memo board와 맞는다. board spatiality, card grouping, gentle hierarchy에 사용한다.
+- `oh-my-design notion`: editorial spacing과 lightweight content blocks가 markdown cards와 daily notes에 맞는다. typography rhythm, readable blocks, calm copy에 사용한다.
+- `getdesign.md Airbnb`: warm lifestyle surfaces와 approachable personal utility가 익숙한 홈페이지 감각에 맞는다. warmth, softer surfaces, friendly onboarding voice에 사용한다.
+- `getdesign.md Notion`: content-first hierarchy와 modular blocks가 notes, links, markdown, clock, weather 위젯에 맞는다. modular component hierarchy와 typography clarity에 사용한다.
+
+## 선택한 DESIGN.md 레퍼런스
+
+- primary: `oh-my-design heptabase`
+- secondary: `getdesign.md Airbnb`
+- rationale: Heptabase-like spatial ownership과 Airbnb-like warmth를 결합해 보드가 corporate dashboard가 아니라 개인적이고 유용한 홈페이지로 읽히게 한다.
+- layout: spatial canvas hierarchy, clustered widgets, visible room for user arrangement.
+- visual: cork, paper, pin, shadow, warm lifestyle surfaces, sharp text contrast.
+- voice: calm personal homepage language that explains sync and customization without enterprise productivity jargon.
+
 ## 1차 테마 팩
 
 - refined cork: 기본 메타포를 가장 직접적으로 보여주는 웜 코르크 보드
