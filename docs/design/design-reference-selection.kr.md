@@ -36,10 +36,13 @@
 
 ## 적용 축
 
-- layout/density: starter board는 위젯을 과밀하게 채우지 않고, 사용자가 더 붙일 공간을 남긴다.
-- visual language: cork/paper texture, soft shadow, pin/tape cues를 쓰되 대비와 읽기 속도를 우선한다.
+- layout/density: starter board는 12-column/8px 체계로 정렬하되 서로 다른 위젯 비율과 사용자가 더 붙일 공간을 함께 남긴다.
+- responsive: desktop spatial canvas를 tablet 6-column, phone 2-column 우선순위 흐름으로 재구성하며 단순 축소하지 않는다.
+- visual language: 낮은 대비의 cork/paper texture, 짧은 shadow, 제한된 pin/tape cues를 쓰되 대비와 읽기 속도를 우선한다.
 - voice/microcopy: 개인 홈 보드, 오늘의 맥락, 저장/동기화 안정감을 짧게 말한다.
 - component states: hover/focus/active는 물리적 pickup과 placement를 암시하되 과장하지 않는다.
+- widget commands: content-first hierarchy를 유지하기 위해 header command는 단일 overflow trigger로 축약하고 destructive action은 menu와 confirmation의 한 경로로 제한한다.
+- memo model: Notion-like content mode clarity를 참고하되 library entry는 하나로 유지하고 Todo/Markdown/Plain을 배치 전 선택과 instance-level 설정 양쪽에서 제공한다.
 - motion: theme switch, widget placement, resize feedback만 restrained tactile motion으로 둔다.
 
 ## 변경 절차
@@ -53,3 +56,10 @@
 ## 선택 로그
 
 - BOOTSTRAP-001: 기존 tactile cork-board 방향을 유지하되, `oh-my-design heptabase`와 `getdesign.md Airbnb`를 primary/secondary reference로 고정했다.
+- 2026-07-14 BOOTSTRAP-001: `Spatial Studio Board`와 `Daily Desk Rail`을 비교하고, 공간 기억을 보존하면서 정밀 그리드로 사용성을 높이는 `Spatial Studio Board`를 선택했다.
+- 2026-07-14 BOOTSTRAP-001: 기존 Heptabase/Airbnb 선택을 유지하면서 widget command 축만 progressive disclosure 방식으로 좁혔다.
+- 2026-07-14 BOOTSTRAP-001: 기존 reference 선택을 유지하고 memo widget taxonomy만 단일 entry와 mode selector로 통합했다.
+- 2026-07-14 BOOTSTRAP-001: 기존 reference 선택을 유지하고 메모 추가 패널 안에서 유형을 먼저 선택한 뒤 배치하는 progressive disclosure 흐름을 추가했다.
+- 2026-07-14 BOOTSTRAP-001: 모바일 메모의 별도 micro-card 표현을 제거하고 desktop과 동일한 content-first hierarchy를 모든 span에 적용했다.
+- 2026-07-14 BOOTSTRAP-001: spatial ownership은 유지하되 canvas boundary를 현재 viewport로 고정해 drag가 문서 크기를 바꾸지 않는 predictable workspace 규칙을 적용했다.
+- 2026-07-15 BOOTSTRAP-001: viewport resize에는 normalized position anchor와 non-destructive collision projection을 적용하고 widget/text size는 readability를 위해 고정했다.

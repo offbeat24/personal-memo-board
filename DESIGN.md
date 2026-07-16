@@ -12,11 +12,11 @@ typography:
   english:
     fontFamily: "Inter"
 rounded:
-  sm: 10px
-  md: 22px
+  sm: 8px
+  md: 12px
 spacing:
-  sm: 10px
-  md: 18px
+  sm: 8px
+  md: 16px
 motion:
   style: "restrained tactile transitions"
   emphasis: "widget placement, card pickup, theme switching"
@@ -60,17 +60,24 @@ motion:
 
 ## Layout Principles
 
-- The board must feel open and user-owned rather than tightly templated.
-- Keep one dominant visual anchor in the first view.
+- The board surface begins immediately below a compact command bar; do not place an explanatory hero card above it.
+- Use a 12-column desktop grid and an 8px spacing base so varied widget sizes still align precisely.
+- Keep the note and time/weather cluster as the dominant first-view anchors.
 - Preserve empty space as usable board room, not leftover blankness.
-- Mobile must preserve personalization without shrinking the full desktop board into an unusable miniature.
+- Reflow to a 6-column tablet and 2-column phone priority layout instead of shrinking the desktop board.
+- Preserve desktop widget positions as normalized canvas anchors; keep widget and text sizes readable, and resolve only resize-created collisions to nearby 8px grid positions without overwriting the saved anchors.
 
 ## Component Styling
 
 - Widgets should feel movable and tactile with clear affordances.
+- Use 8-12px radii, one warm border, and a short low-blur shadow as the shared widget frame.
 - Memo cards may use paper, tape, pin, or shadow cues, but text must stay sharp.
 - Weather and clock widgets should be glanceable before they are decorative.
 - Markdown cards should keep typographic hierarchy without becoming a document editor.
+- Expose one memo widget in the library; choose Todo, Markdown, or Plain Memo before creating or placing it, then keep the same spatial identity when its mode changes.
+- Keep widget headers content-first: expose one overflow trigger, group edit/manage/settings/delete commands in its menu, and keep deletion out of settings so there is one destructive path.
+- On pointer devices, reveal the overflow trigger on hover or focus; on touch devices, keep it visible.
+- Settings should be compact contextual popovers without a repeated title header; retain one unobtrusive close control, short field groups, and immediate-save behavior.
 
 ## Motion
 
@@ -95,6 +102,7 @@ motion:
 ### Don't
 
 - Do not drift into generic SaaS dashboard chrome.
+- Do not put design rationale, reference badges, or onboarding copy in the daily board header.
 - Do not overload the first view with tiny widget cards.
 - Do not use dark glossy productivity styling.
 - Do not copy Heptabase, Airbnb, or Notion directly.

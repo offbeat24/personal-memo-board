@@ -2,62 +2,61 @@
 
 ## 목적
 
-- 선택한 레이아웃 방향 위에 비주얼 언어를 얹어 첫 시안의 완성도를 높이기 위한 문서다.
-- 이 문서는 “색을 뭘 쓸까”가 아니라 typography, surface, contrast, image treatment를 하나의 화면 논리로 묶는다.
+- 선택한 레이아웃 위에 typography, surface, color, material, motion을 하나의 구현 가능한 시각 논리로 묶는다.
 
 ## 사용 방법
 
-- 레이아웃 탐색 문서의 방향 A/B에 맞춰 비주얼 컨셉도 최소 2개를 비교한다.
-- 각 컨셉은 실제 구현 전에 이미지 시안이나 concept board로 확인하는 것을 기본값으로 둔다.
-- 컨셉 선택 후에는 구현이 이 문서를 따라가고, 브라우저 리뷰는 fidelity를 검증한다.
+- 두 컨셉 이미지를 비교하고 선택안의 데스크톱/모바일 번역 규칙을 실제 CSS와 browser review에 적용한다.
 
-## 비주얼 컨셉 A
+## 비주얼 컨셉 A: Refined Spatial Studio
 
-- 연결된 레이아웃 방향: A
-- typography 동작: 헤드라인은 명확한 위계, 본문은 과장 없이 읽기 우선
-- 색 사용 전략: accent는 행동과 구획에만 쓰고 배경은 과도하게 번쩍이지 않게 유지
-- background/surface 전략: 하나의 큰 분위기를 만들되, card 남발로 화면을 쪼개지 않는다.
-- image/illustration 전략: editorial 또는 documentary 톤의 시각 앵커를 제한적으로 사용한다.
-- motion 톤: reveal은 절제하고 의도 없는 hover 장식은 줄인다.
-- anti-generic 메모: 흔한 SaaS gradient hero나 glowing card stack을 피한다.
+- 연결 레이아웃: Spatial Studio Board
+- typography: Pretendard/Inter의 선명한 산세리프 위계. 화면 제목은 22-28px, 위젯 본문은 14-16px로 제한한다.
+- 색: ivory paper와 charcoal을 기본으로 tomato red, sage, cobalt, mustard를 기능별 소량 사용한다.
+- surface: 코르크 입자는 낮은 대비로 줄이고 종이는 얇은 border와 짧은 그림자로 분리한다.
+- material cue: 핀과 테이프는 주요 메모나 앵커 위젯에만 제한한다.
+- motion: pickup, placement, panel open에만 140-220ms 전환을 사용한다.
+- anti-generic: 페이지 hero, gradient, glass panel, pill tag 묶음을 사용하지 않는다.
 
-## 비주얼 컨셉 B
+## 비주얼 컨셉 B: Clean Daily Desk
 
-- 연결된 레이아웃 방향: B
-- typography 동작: 설명과 utility를 빨리 읽히게 하되 headline의 장악력은 유지한다.
-- 색 사용 전략: utility를 도와주는 neutral surface를 넓게 쓰고 accent는 decisive하게만 사용한다.
-- background/surface 전략: panel과 background의 대비로 구조를 만들고 장식은 제한한다.
-- image/illustration 전략: UI preview 또는 schematic visual을 더 직접적으로 쓴다.
-- motion 톤: status나 interaction feedback 중심으로 제한한다.
-- anti-generic 메모: 안전한 카드 배열이 되지 않도록 반복 구조를 통제한다.
+- 연결 레이아웃: Daily Desk Rail
+- typography: 더 조밀한 editorial sans와 수치 중심 hierarchy를 쓴다.
+- 색: warm white/cool gray를 넓게 쓰고 red와 forest green으로 상태를 구분한다.
+- surface: 거의 평평한 matte paper와 1px border로 카드 경계를 만든다.
+- material cue: 테이프와 격자 종이를 소수 위젯에만 사용한다.
+- motion: navigation state와 timer/status 피드백 중심으로 제한한다.
+- anti-generic: 레일은 명확하지만 enterprise navigation chrome으로 과장하지 않는다.
 
 ## 선택 컨셉
 
-- 선택한 컨셉: A 또는 B
-- 선택 이유: 브랜드 톤, 차별화, 구현 가능성, 모바일 보존 가능성 기준으로 적는다.
-- 버린 컨셉의 이유: 왜 첫 시안 품질을 충분히 끌어올리지 못하는지 적는다.
+- 선택: A `Refined Spatial Studio`
+- 선택 이유: tactile identity와 공간 기억을 살리면서도 기존 코르크 질감의 시각 소음을 줄이고, 다색 기능 accent로 갈색 일변도를 피할 수 있다.
+- B를 버린 이유: 정돈감은 강하지만 이 제품의 보드 소유감보다 데스크 앱의 구조가 먼저 보인다.
 
 ## 비주얼 테제
 
-- 예: “Warm paper-like surfaces, disciplined typography, and decisive accents that avoid glossy SaaS polish.”
+> 낮은 대비의 코르크 작업면 위에 정밀하게 정렬된 아이보리 종이 위젯과 제한된 기능색을 올려, 따뜻하지만 빠르게 읽히는 개인 스튜디오를 만든다.
 
 ## 컨셉 이미지 계획
 
-- 데스크톱 1안 이미지 경로
-- 데스크톱 2안 이미지 경로
-- 선택안의 모바일 adaptation 이미지 경로
-- 이미지 생성 또는 수집에 사용한 reference 링크와 프롬프트 요약
+- 방향 A desktop: `artifacts/evidence/BOOTSTRAP-001/2026-07-14-concept-spatial-studio.png`
+- 방향 B desktop: `artifacts/evidence/BOOTSTRAP-001/2026-07-14-concept-daily-desk-rail.png`
+- 선택안 mobile: `artifacts/evidence/BOOTSTRAP-001/2026-07-14-concept-spatial-studio-mobile.png`
+- 생성 방식: built-in image generation, `ui-mockup` taxonomy
+- 프롬프트 요약: 실제 보드 앱 화면, 8px spacing, 다양한 위젯 비율, refined cork/paper, no hero/no gradient/no generic SaaS grid
 
 ## 구현 번역 노트
 
-- dominant layout thesis
-- key spacing relationships
-- typography hierarchy
-- background treatment
-- visual anchors that must survive implementation
+- 상단은 소개 card가 아니라 64-72px command bar다.
+- 기본 위젯의 좌표와 크기는 12-column 리듬에 맞추고, 보드 빈 공간은 새 위젯을 위한 실제 작업 공간으로 남긴다.
+- 위젯 공통 radius는 8-12px, shadow는 짧고 선명하게, border는 따뜻한 회색 1px로 통일한다.
+- 모바일에서 제목/메모/링크를 먼저 읽게 하고, 설정 컨트롤은 아이콘 단위로 축약한다.
+- 주요 시각 앵커는 오늘 메모와 시간/날씨다. 헤더 소개문이나 장식 질감이 이를 앞서지 않는다.
 
 ## anti-generic 메모
 
-- 기본 font stack으로 후퇴하지 않는다.
-- 카드 반복이 구조를 대신하지 않게 한다.
-- 색만 바꾸고 구조는 category 평균을 복제하는 결과를 실패로 본다.
+- 텍스트로 디자인 방향을 설명하는 badge를 화면에 노출하지 않는다.
+- 모든 위젯을 같은 카드 크기와 같은 색으로 만들지 않는다.
+- 한 색조의 갈색 UI로 후퇴하지 않고 red, green, blue를 기능적으로 분산한다.
+- 장식보다 정렬, 간격, 글자 크기, 터치 타깃으로 완성도를 만든다.

@@ -1,8 +1,9 @@
 "use client";
 
 import {
-  startTransition,
   useEffect,
+  useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -16,6 +17,8 @@ import { MiniMarkdown } from "./mini-markdown";
 import styles from "./personal-memo-board.module.css";
 
 type ThemeMode = "cork" | "desk" | "focus" | "canvas" | "sunrise" | "harbor";
+type MemoMode = "todo" | "markdown" | "plain";
+type SaveToastPhase = "saving" | "saved" | "error" | null;
 
 type ActiveWidgetType = "note" | "link" | "linkGroup" | "markdown" | "clock" | "weather";
 type StoredWidgetType = ActiveWidgetType | "links";
@@ -24,6 +27,10 @@ type BaseWidget<TType extends StoredWidgetType = ActiveWidgetType> = {
   id: string;
   type: TType;
   title: string;
+  positionRatio?: {
+    x: number;
+    y: number;
+  };
   x: number;
   y: number;
   width: number;
@@ -33,6 +40,7 @@ type BaseWidget<TType extends StoredWidgetType = ActiveWidgetType> = {
 type NoteWidget = BaseWidget<"note"> & {
   type: "note";
   body: string;
+  memoMode?: "todo" | "plain";
   noteTone: "paper" | "cream" | "sage";
 };
 
@@ -93,6 +101,7 @@ type StoredWidget = Widget | LegacyLinksWidget;
 type StoredState = {
   theme: ThemeMode;
   widgets: StoredWidget[];
+  widgetLayerOrder?: string[];
   stackedLayout?: Partial<StackedLayoutState>;
   stackedGrid?: StackedGridState;
   todoChecks?: Record<string, boolean>;
@@ -149,7 +158,11 @@ type IconName =
   | "layout"
   | "settings"
   | "collapse"
-  | "clip";
+  | "clip"
+  | "grip"
+  | "resizeHorizontal"
+  | "resizeVertical"
+  | "more";
 
 type StackedViewportMode = "phone" | "tablet";
 type StackedLayoutDensity = "full" | "paired";
@@ -171,7 +184,7 @@ type StackedBlock =
       widgets: Widget[];
     };
 
-type GridSpanValue = 1 | 2 | 3;
+type GridSpanValue = 1 | 2;
 
 type StackedGridPlacement = {
   colStart: number;
@@ -190,24 +203,33 @@ type StackedVariantShape = "square" | "wide" | "tall";
 type StackedContentTier = "glance" | "mini" | "summary" | "detail";
 type ClockLayoutMode = "analog" | "analogOnly" | "digital" | "compact";
 
-const STORAGE_KEY = "personal-memo-board/v13";
+const STORAGE_KEY = "personal-memo-board/v14";
 const BOARD_BASE_WIDTH = 1360;
-const BOARD_STACK_BREAKPOINT = 760;
+const BOARD_STACK_BREAKPOINT = 980;
 const BOARD_PHONE_BREAKPOINT = 560;
 const BOARD_TOP_SAFE_ZONE = 92;
 const LINK_ICON_WIDTH = 82;
 const LINK_ICON_HEIGHT = 86;
-const STACKED_GRID_COLUMNS = 3;
-const STACKED_ROW_SIZE = 116;
+const LINK_GROUP_ICON_MAX_WIDTH = 176;
+const LINK_GROUP_EXPANDED_MIN_WIDTH = 240;
+const LINK_GROUP_EXPANDED_MIN_HEIGHT = 190;
+const STACKED_GRID_COLUMNS = 2;
+const STACKED_ROW_SIZE = 132;
 const STACKED_GAP_SIZE = 12;
+const BOARD_SNAP_SIZE = 8;
+const BOARD_STACK_ENTER_WIDTH = 960;
+const BOARD_STACK_EXIT_WIDTH = 1000;
+const BOARD_LAYOUT_SETTLE_DELAY = 100;
 
-const STACKED_SPAN_PRESETS: Array<{ label: string; colSpan: GridSpanValue; rowSpan: GridSpanValue }> = [
+const STACKED_SPAN_PRESETS: Array<{
+  label: string;
+  colSpan: GridSpanValue;
+  rowSpan: GridSpanValue;
+}> = [
   { label: "1x1", colSpan: 1, rowSpan: 1 },
   { label: "1x2", colSpan: 1, rowSpan: 2 },
   { label: "2x1", colSpan: 2, rowSpan: 1 },
   { label: "2x2", colSpan: 2, rowSpan: 2 },
-  { label: "3x1", colSpan: 3, rowSpan: 1 },
-  { label: "3x2", colSpan: 3, rowSpan: 2 },
 ];
 
 const themeOptions: Array<{
@@ -264,12 +286,52 @@ const themeOptions: Array<{
 const themeLabels = Object.fromEntries(themeOptions.map((option) => [option.mode, option.label])) as Record<ThemeMode, string>;
 const themeModes = themeOptions.map((option) => option.mode);
 
-const addableWidgetTypes: Array<{ type: Widget["type"]; label: string; tooltip: string }> = [
-  { type: "note", label: "Add note", tooltip: "짧은 메모를 붙이는 위젯" },
-  { type: "linkGroup", label: "Add link inventory", tooltip: "링크를 담아두고 꺼내는 클립 인벤토리" },
-  { type: "markdown", label: "Add markdown", tooltip: "마크다운 글을 편집하고 미리보는 카드" },
-  { type: "clock", label: "Add clock", tooltip: "현재 시간을 크게 보여주는 시계" },
-  { type: "weather", label: "Add weather", tooltip: "날씨와 기온을 한눈에 보는 카드" },
+const addableWidgetTypes: Array<{
+  type: Widget["type"];
+  label: string;
+  tooltip: string;
+}> = [
+  {
+    type: "note",
+    label: "Add memo",
+    tooltip: "할 일, 마크다운, 일반 메모를 선택하는 위젯",
+  },
+  {
+    type: "linkGroup",
+    label: "Add link inventory",
+    tooltip: "링크를 담아두고 꺼내는 클립 인벤토리",
+  },
+  {
+    type: "clock",
+    label: "Add clock",
+    tooltip: "현재 시간을 크게 보여주는 시계",
+  },
+  {
+    type: "weather",
+    label: "Add weather",
+    tooltip: "날씨와 기온을 한눈에 보는 카드",
+  },
+];
+
+const memoModeOptions: Array<{
+  mode: MemoMode;
+  label: string;
+  description: string;
+  icon: IconName;
+}> = [
+  { mode: "todo", label: "할 일", description: "체크 목록", icon: "check" },
+  {
+    mode: "markdown",
+    label: "마크다운",
+    description: "서식 있는 기록",
+    icon: "markdown",
+  },
+  {
+    mode: "plain",
+    label: "일반 메모",
+    description: "자유 텍스트",
+    icon: "note",
+  },
 ];
 
 const widgetTypeIcons: Record<Widget["type"], IconName> = {
@@ -280,6 +342,27 @@ const widgetTypeIcons: Record<Widget["type"], IconName> = {
   clock: "clock",
   weather: "weather",
 };
+
+function getWidgetDisplayName(widget: Widget) {
+  switch (widget.type) {
+    case "note":
+      return widget.memoMode === "plain" ? "일반 메모" : "할 일";
+    case "markdown":
+      return "마크다운";
+    case "clock":
+      return "현재 시간";
+    case "weather":
+      return "오늘의 날씨";
+    case "linkGroup":
+      return "빠른 링크";
+    case "link":
+      return widget.label;
+  }
+}
+
+function getMemoMode(widget: NoteWidget | MarkdownWidget): MemoMode {
+  return widget.type === "markdown" ? "markdown" : (widget.memoMode ?? "todo");
+}
 
 const dashboardOwnerName = "시현";
 
@@ -336,14 +419,62 @@ const weatherProfiles = [
 ];
 
 const starterLinks: LinkItem[] = [
-  { id: "mail", label: "Mail", url: "https://mail.google.com", mark: "M", tone: "mail" },
-  { id: "calendar", label: "Calendar", url: "https://calendar.google.com", mark: "31", tone: "calendar" },
-  { id: "notion", label: "Notion", url: "https://notion.so", mark: "N", tone: "notion" },
-  { id: "youtube", label: "YouTube", url: "https://youtube.com", mark: "▶", tone: "youtube" },
-  { id: "drive", label: "Drive", url: "https://drive.google.com", mark: "△", tone: "drive" },
-  { id: "github", label: "GitHub", url: "https://github.com", mark: "GH", tone: "github" },
-  { id: "blog", label: "Blog", url: "https://example.com", mark: "B", tone: "blog" },
-  { id: "photos", label: "Photos", url: "https://photos.google.com", mark: "✦", tone: "photos" },
+  {
+    id: "mail",
+    label: "Mail",
+    url: "https://mail.google.com",
+    mark: "M",
+    tone: "mail",
+  },
+  {
+    id: "calendar",
+    label: "Calendar",
+    url: "https://calendar.google.com",
+    mark: "31",
+    tone: "calendar",
+  },
+  {
+    id: "notion",
+    label: "Notion",
+    url: "https://notion.so",
+    mark: "N",
+    tone: "notion",
+  },
+  {
+    id: "youtube",
+    label: "YouTube",
+    url: "https://youtube.com",
+    mark: "▶",
+    tone: "youtube",
+  },
+  {
+    id: "drive",
+    label: "Drive",
+    url: "https://drive.google.com",
+    mark: "△",
+    tone: "drive",
+  },
+  {
+    id: "github",
+    label: "GitHub",
+    url: "https://github.com",
+    mark: "GH",
+    tone: "github",
+  },
+  {
+    id: "blog",
+    label: "Blog",
+    url: "https://example.com",
+    mark: "B",
+    tone: "blog",
+  },
+  {
+    id: "photos",
+    label: "Photos",
+    url: "https://photos.google.com",
+    mark: "✦",
+    tone: "photos",
+  },
 ];
 
 const initialWidgets: Widget[] = [
@@ -353,22 +484,22 @@ const initialWidgets: Widget[] = [
     title: "Today",
     body: "운동하기\n프로젝트 기획\n독서 30분\n저녁 약속",
     noteTone: "paper",
-    x: 64,
-    y: BOARD_TOP_SAFE_ZONE + 12,
-    width: 260,
-    height: 244,
+    x: 48,
+    y: BOARD_TOP_SAFE_ZONE + 24,
+    width: 424,
+    height: 304,
   },
   {
     id: "link-stack",
     type: "linkGroup",
     title: "Links",
     links: starterLinks,
-    x: 360,
-    y: BOARD_TOP_SAFE_ZONE + 4,
-    width: LINK_ICON_WIDTH,
-    height: LINK_ICON_HEIGHT,
-    inventoryWidth: 360,
-    inventoryHeight: 280,
+    x: 504,
+    y: BOARD_TOP_SAFE_ZONE + 96,
+    width: 312,
+    height: 248,
+    inventoryWidth: 392,
+    inventoryHeight: 296,
   },
   {
     id: "clock-main",
@@ -378,10 +509,10 @@ const initialWidgets: Widget[] = [
     timezone: "local",
     caption: "현재 시간",
     view: "analog",
-    x: 842,
-    y: BOARD_TOP_SAFE_ZONE + 4,
-    width: 252,
-    height: 244,
+    x: 864,
+    y: BOARD_TOP_SAFE_ZONE + 24,
+    width: 448,
+    height: 272,
   },
   {
     id: "weather-main",
@@ -394,20 +525,20 @@ const initialWidgets: Widget[] = [
     low: "16°",
     note: "가벼운 산책하기 좋은 날",
     view: "summary",
-    x: 264,
-    y: 384,
-    width: 292,
-    height: 214,
+    x: 864,
+    y: 416,
+    width: 448,
+    height: 216,
   },
   {
     id: "markdown-board",
     type: "markdown",
     title: "Markdown",
     source: "## 오늘의 기록\n\n- 아이디어 정리\n- 디자인 레퍼런스 조사\n- 사용자 흐름 점검",
-    x: 590,
-    y: 360,
-    width: 390,
-    height: 238,
+    x: 48,
+    y: 464,
+    width: 592,
+    height: 256,
   },
 ];
 
@@ -421,6 +552,148 @@ function createId(prefix: string) {
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
+}
+
+function getBoardViewportMetrics(boardRect: DOMRect) {
+  const scale = Math.min(1, boardRect.width / BOARD_BASE_WIDTH);
+  const viewportHeight = document.documentElement.clientHeight || window.innerHeight;
+
+  return {
+    scale,
+    logicalWidth: boardRect.width / scale,
+    logicalHeight: viewportHeight / scale,
+  };
+}
+
+function resolveWidgetPosition(widget: Pick<BaseWidget, "x" | "y" | "width" | "height" | "positionRatio">, logicalWidth: number, logicalHeight: number) {
+  const maxX = Math.max(logicalWidth - widget.width, 0);
+  const maxY = Math.max(logicalHeight - widget.height, BOARD_TOP_SAFE_ZONE);
+  const availableY = Math.max(maxY - BOARD_TOP_SAFE_ZONE, 0);
+  const fallbackXRatio = maxX > 0 ? clamp(widget.x / maxX, 0, 1) : 0;
+  const fallbackYRatio = availableY > 0 ? clamp((widget.y - BOARD_TOP_SAFE_ZONE) / availableY, 0, 1) : 0;
+  const xRatio = clamp(widget.positionRatio?.x ?? fallbackXRatio, 0, 1);
+  const yRatio = clamp(widget.positionRatio?.y ?? fallbackYRatio, 0, 1);
+
+  return {
+    x: xRatio * maxX,
+    y: BOARD_TOP_SAFE_ZONE + yRatio * availableY,
+    positionRatio: { x: xRatio, y: yRatio },
+  };
+}
+
+function normalizeWidgetPosition(x: number, y: number, width: number, height: number, logicalWidth: number, logicalHeight: number) {
+  const maxX = Math.max(logicalWidth - width, 0);
+  const maxY = Math.max(logicalHeight - height, BOARD_TOP_SAFE_ZONE);
+  const availableY = Math.max(maxY - BOARD_TOP_SAFE_ZONE, 0);
+
+  return {
+    x: maxX > 0 ? clamp(x / maxX, 0, 1) : 0,
+    y: availableY > 0 ? clamp((y - BOARD_TOP_SAFE_ZONE) / availableY, 0, 1) : 0,
+  };
+}
+
+function ensureWidgetPositionRatio<TWidget extends Widget>(widget: TWidget): TWidget {
+  if (widget.positionRatio) {
+    return widget;
+  }
+
+  return {
+    ...widget,
+    positionRatio: normalizeWidgetPosition(widget.x, widget.y, widget.width, widget.height, BOARD_BASE_WIDTH, 720),
+  };
+}
+
+function getWidgetPairKey(firstId: string, secondId: string) {
+  return firstId < secondId ? `${firstId}:${secondId}` : `${secondId}:${firstId}`;
+}
+
+function widgetRectsOverlap(
+  firstWidget: Pick<BaseWidget, "id" | "width" | "height">,
+  firstPosition: Pick<PlacementPoint, "x" | "y">,
+  secondWidget: Pick<BaseWidget, "id" | "width" | "height">,
+  secondPosition: Pick<PlacementPoint, "x" | "y">,
+  gap = 0,
+) {
+  return (
+    firstPosition.x < secondPosition.x + secondWidget.width + gap &&
+    firstPosition.x + firstWidget.width + gap > secondPosition.x &&
+    firstPosition.y < secondPosition.y + secondWidget.height + gap &&
+    firstPosition.y + firstWidget.height + gap > secondPosition.y
+  );
+}
+
+function projectDesktopWidgetLayout(widgets: Widget[], widgetLayerOrder: string[], logicalWidth: number, logicalHeight: number) {
+  const projectedPositions = Object.fromEntries(widgets.map((widget) => [widget.id, resolveWidgetPosition(widget, logicalWidth, logicalHeight)])) as Record<
+    string,
+    ReturnType<typeof resolveWidgetPosition>
+  >;
+  const intentionalOverlapPairs = new Set<string>();
+
+  widgets.forEach((widget, index) => {
+    widgets.slice(index + 1).forEach((otherWidget) => {
+      if (widgetRectsOverlap(widget, widget, otherWidget, otherWidget)) {
+        intentionalOverlapPairs.add(getWidgetPairKey(widget.id, otherWidget.id));
+      }
+    });
+  });
+
+  const orderIndex = new Map(widgetLayerOrder.map((widgetId, index) => [widgetId, index]));
+  const orderedWidgets = [...widgets].sort((firstWidget, secondWidget) => (orderIndex.get(firstWidget.id) ?? 0) - (orderIndex.get(secondWidget.id) ?? 0));
+  const placedWidgets: Array<{
+    widget: Widget;
+    position: ReturnType<typeof resolveWidgetPosition>;
+  }> = [];
+  const resolvedLayout: Record<string, ReturnType<typeof resolveWidgetPosition>> = {};
+
+  const canPlaceWidget = (widget: Widget, position: ReturnType<typeof resolveWidgetPosition>) =>
+    placedWidgets.every(({ widget: placedWidget, position: placedPosition }) => {
+      if (intentionalOverlapPairs.has(getWidgetPairKey(widget.id, placedWidget.id))) {
+        return true;
+      }
+
+      return !widgetRectsOverlap(widget, position, placedWidget, placedPosition, BOARD_SNAP_SIZE);
+    });
+
+  orderedWidgets.forEach((widget) => {
+    const projectedPosition = projectedPositions[widget.id];
+    let resolvedPosition = projectedPosition;
+
+    if (!canPlaceWidget(widget, projectedPosition)) {
+      const maxX = Math.max(logicalWidth - widget.width, 0);
+      const maxY = Math.max(logicalHeight - widget.height, BOARD_TOP_SAFE_ZONE);
+      let nearestDistance = Number.POSITIVE_INFINITY;
+
+      for (let y = BOARD_TOP_SAFE_ZONE; y <= maxY; y += BOARD_SNAP_SIZE) {
+        for (let x = 0; x <= maxX; x += BOARD_SNAP_SIZE) {
+          const candidate = {
+            ...projectedPosition,
+            x,
+            y,
+          };
+
+          if (!canPlaceWidget(widget, candidate)) {
+            continue;
+          }
+
+          const distance = (x - projectedPosition.x) ** 2 + (y - projectedPosition.y) ** 2;
+
+          if (distance < nearestDistance) {
+            resolvedPosition = candidate;
+            nearestDistance = distance;
+          }
+        }
+      }
+    }
+
+    resolvedLayout[widget.id] = resolvedPosition;
+    placedWidgets.push({ widget, position: resolvedPosition });
+  });
+
+  return resolvedLayout;
+}
+
+function snapToBoardGrid(value: number) {
+  return Math.round(value / BOARD_SNAP_SIZE) * BOARD_SNAP_SIZE;
 }
 
 function getMinimumSize(widget: Widget) {
@@ -448,15 +721,15 @@ function createDefaultStackedLayoutState(): StackedLayoutState {
 function getDefaultStackedSpan(widget: Widget): Pick<StackedGridPlacement, "colSpan" | "rowSpan"> {
   switch (widget.type) {
     case "note":
-      return { colSpan: 3, rowSpan: 2 };
+      return { colSpan: 2, rowSpan: 2 };
     case "clock":
       return { colSpan: 2, rowSpan: 2 };
     case "weather":
-      return { colSpan: 2, rowSpan: 2 };
+      return { colSpan: 2, rowSpan: 1 };
     case "markdown":
-      return { colSpan: 3, rowSpan: 2 };
+      return { colSpan: 2, rowSpan: 2 };
     case "linkGroup":
-      return { colSpan: 1, rowSpan: 1 };
+      return { colSpan: 2, rowSpan: 2 };
     case "link":
       return { colSpan: 1, rowSpan: 1 };
   }
@@ -475,19 +748,6 @@ function createEmptyStackedGridState(): StackedGridState {
 
 function hashString(value: string) {
   return value.split("").reduce((result, character) => result + character.charCodeAt(0), 0);
-}
-
-function getPlainPreviewLines(source: string) {
-  return source
-    .split("\n")
-    .map((line) =>
-      line
-        .replace(/^#{1,6}\s*/, "")
-        .replace(/^[-*]\s+/, "")
-        .replace(/\*\*/g, "")
-        .trim(),
-    )
-    .filter(Boolean);
 }
 
 function isStackedAdjustableWidget(widget: Widget) {
@@ -512,11 +772,11 @@ function getStackedViewportMode(boardWidth: number): StackedViewportMode | null 
 
 function buildDefaultStackedOrder(widgets: Widget[]) {
   const priorityByType: Record<Widget["type"], number> = {
-    note: 0,
-    clock: 1,
-    weather: 1,
-    markdown: 2,
-    linkGroup: 3,
+    clock: 0,
+    weather: 0,
+    note: 1,
+    linkGroup: 2,
+    markdown: 3,
     link: 4,
   };
 
@@ -569,8 +829,7 @@ function normalizeStoredStackedLayout(input?: Partial<StackedLayoutState>) {
         entry.densityById && typeof entry.densityById === "object"
           ? Object.fromEntries(
               Object.entries(entry.densityById).filter(
-                (entry): entry is [string, StackedLayoutDensity] =>
-                  typeof entry[0] === "string" && (entry[1] === "full" || entry[1] === "paired"),
+                (entry): entry is [string, StackedLayoutDensity] => typeof entry[0] === "string" && (entry[1] === "full" || entry[1] === "paired"),
               ),
             )
           : {},
@@ -621,6 +880,14 @@ function buildStackedBlocks(orderedWidgets: Widget[], densityById: Record<string
 
 function getDefaultStackedOrder(widgets: Widget[]) {
   return buildDefaultStackedOrder(widgets);
+}
+
+function normalizeWidgetLayerOrder(widgets: Widget[], storedOrder: string[] = []) {
+  const widgetIds = widgets.map((widget) => widget.id);
+  const retainedIds = storedOrder.filter((widgetId) => widgetIds.includes(widgetId));
+  const missingIds = widgetIds.filter((widgetId) => !retainedIds.includes(widgetId));
+
+  return [...retainedIds, ...missingIds];
 }
 
 function getOrderFromStackedGrid(widgets: Widget[], stackedGrid?: StackedGridState | null) {
@@ -682,9 +949,8 @@ function packStackedGridPlacements(
 
     const defaultSpan = getDefaultStackedSpan(widget);
     const storedSpan = sourcePlacements?.[widgetId];
-    const colSpan = widget.type === "linkGroup" ? defaultSpan.colSpan : storedSpan?.colSpan ?? defaultSpan.colSpan;
-    const rowSpan =
-      widget.type === "linkGroup" ? defaultSpan.rowSpan : clampStackedRowSpan(storedSpan?.rowSpan ?? defaultSpan.rowSpan);
+    const colSpan = storedSpan?.colSpan ?? defaultSpan.colSpan;
+    const rowSpan = clampStackedRowSpan(storedSpan?.rowSpan ?? defaultSpan.rowSpan);
     let rowStart = 1;
     let found = false;
 
@@ -713,7 +979,7 @@ function packStackedGridPlacements(
 }
 
 function migrateLegacyStackedOrder(widgets: Widget[], legacyLayout?: Partial<StackedLayoutState>) {
-  const preferredOrder = legacyLayout?.phone?.order?.length ? legacyLayout.phone.order : legacyLayout?.tablet?.order ?? [];
+  const preferredOrder = legacyLayout?.phone?.order?.length ? legacyLayout.phone.order : (legacyLayout?.tablet?.order ?? []);
   const defaultOrder = getDefaultStackedOrder(widgets);
   const filteredPreferred = preferredOrder.filter((widgetId) => defaultOrder.includes(widgetId));
   const missingIds = defaultOrder.filter((widgetId) => !filteredPreferred.includes(widgetId));
@@ -721,9 +987,7 @@ function migrateLegacyStackedOrder(widgets: Widget[], legacyLayout?: Partial<Sta
 }
 
 function normalizeStoredStackedGrid(widgets: Widget[], stackedGrid?: StackedGridState, legacyLayout?: Partial<StackedLayoutState>): StackedGridState {
-  const orderedIds = stackedGrid
-    ? getOrderFromStackedGrid(widgets, stackedGrid)
-    : migrateLegacyStackedOrder(widgets, legacyLayout);
+  const orderedIds = stackedGrid ? getOrderFromStackedGrid(widgets, stackedGrid) : migrateLegacyStackedOrder(widgets, legacyLayout);
 
   return {
     version: 1,
@@ -731,12 +995,7 @@ function normalizeStoredStackedGrid(widgets: Widget[], stackedGrid?: StackedGrid
   } satisfies StackedGridState;
 }
 
-function reorderStackedGridState(
-  widgets: Widget[],
-  stackedGrid: StackedGridState,
-  draggedWidgetId: string,
-  targetWidgetId: string,
-): StackedGridState {
+function reorderStackedGridState(widgets: Widget[], stackedGrid: StackedGridState, draggedWidgetId: string, targetWidgetId: string): StackedGridState {
   if (draggedWidgetId === targetWidgetId) {
     return stackedGrid;
   }
@@ -992,15 +1251,13 @@ function formatClock(now: Date, timezone?: string) {
   };
 
   try {
-    const parts = new Intl.DateTimeFormat("en-US", partsOptions)
-      .formatToParts(now)
-      .reduce<Record<string, number>>((values, part) => {
-        if (part.type === "hour" || part.type === "minute" || part.type === "second") {
-          values[part.type] = Number(part.value);
-        }
+    const parts = new Intl.DateTimeFormat("en-US", partsOptions).formatToParts(now).reduce<Record<string, number>>((values, part) => {
+      if (part.type === "hour" || part.type === "minute" || part.type === "second") {
+        values[part.type] = Number(part.value);
+      }
 
-        return values;
-      }, {});
+      return values;
+    }, {});
 
     return {
       time: new Intl.DateTimeFormat("ko-KR", timeOptions).format(now),
@@ -1094,6 +1351,7 @@ function migrateLegacyLinksWidget(widget: LegacyLinksWidget): LinkGroupWidget {
     type: "linkGroup",
     title: widget.title || "Links",
     links: widget.links,
+    positionRatio: widget.positionRatio,
     x: widget.x,
     y: widget.y,
     width: LINK_ICON_WIDTH,
@@ -1104,13 +1362,15 @@ function migrateLegacyLinksWidget(widget: LegacyLinksWidget): LinkGroupWidget {
 }
 
 function normalizeStoredWidgets(storedWidgets: StoredWidget[]): Widget[] {
-  const normalizedWidgets = storedWidgets.flatMap((widget) => {
-    if (widget.type === "links") {
-      return migrateLegacyLinksWidget(widget);
-    }
+  const normalizedWidgets = storedWidgets
+    .flatMap((widget) => {
+      if (widget.type === "links") {
+        return migrateLegacyLinksWidget(widget);
+      }
 
-    return normalizeWidget(widget);
-  });
+      return normalizeWidget(widget);
+    })
+    .map(ensureWidgetPositionRatio);
 
   const hasLinkGroup = normalizedWidgets.some((widget) => widget.type === "linkGroup");
 
@@ -1126,46 +1386,28 @@ function normalizeStoredWidgets(storedWidgets: StoredWidget[]): Widget[] {
 
   const firstLink = looseLinks[0];
   const looseLinkIds = new Set(looseLinks.map((widget) => widget.id));
-  const collectedGroup = normalizeWidget({
-    id: createId("link-group"),
-    type: "linkGroup",
-    title: "Links",
-    links: looseLinks.map((link) => ({
-      id: link.id,
-      label: link.label,
-      url: link.url,
-      mark: link.mark,
-      tone: link.tone,
-    })),
-    x: firstLink.x,
-    y: firstLink.y,
-    width: LINK_ICON_WIDTH,
-    height: LINK_ICON_HEIGHT,
-    inventoryWidth: 360,
-    inventoryHeight: 280,
-  });
+  const collectedGroup = ensureWidgetPositionRatio(
+    normalizeWidget({
+      id: createId("link-group"),
+      type: "linkGroup",
+      title: "Links",
+      links: looseLinks.map((link) => ({
+        id: link.id,
+        label: link.label,
+        url: link.url,
+        mark: link.mark,
+        tone: link.tone,
+      })),
+      x: firstLink.x,
+      y: firstLink.y,
+      width: LINK_ICON_WIDTH,
+      height: LINK_ICON_HEIGHT,
+      inventoryWidth: 360,
+      inventoryHeight: 280,
+    }),
+  );
 
   return [collectedGroup, ...normalizedWidgets.filter((widget) => !looseLinkIds.has(widget.id))];
-}
-
-function compactStatusLabel(status: string) {
-  if (status.includes("Starter")) {
-    return "Starter board";
-  }
-
-  if (status.includes("Loaded")) {
-    return "Loaded";
-  }
-
-  if (status.includes("could not be read")) {
-    return "Starter board";
-  }
-
-  if (status.includes("saved") || status.includes("Saved")) {
-    return "Saved locally";
-  }
-
-  return "Saved locally";
 }
 
 function getWidgetStarterSize(type: Widget["type"]) {
@@ -1211,10 +1453,7 @@ function Icon({ name, className }: { name: IconName; className?: string }) {
   if (name === "note") {
     return (
       <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
-        <path
-          d="M3.2 2.4h9.6v11.2H3.2V2.4Zm1.5 2v1.2h6.6V4.4H4.7Zm0 2.8v1.2h6.6V7.2H4.7Zm0 2.8v1.2h4.2V10H4.7Z"
-          fill="currentColor"
-        />
+        <path d="M3.2 2.4h9.6v11.2H3.2V2.4Zm1.5 2v1.2h6.6V4.4H4.7Zm0 2.8v1.2h6.6V7.2H4.7Zm0 2.8v1.2h4.2V10H4.7Z" fill="currentColor" />
       </svg>
     );
   }
@@ -1233,10 +1472,7 @@ function Icon({ name, className }: { name: IconName; className?: string }) {
   if (name === "link") {
     return (
       <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
-        <path
-          d="M8.8 2.6h4.6v4.6h-1.5V5.1L7 10l-1-1 4.9-4.9H8.8V2.6ZM3.4 4.2h4.1v1.5H4.9v5.4h5.4V8.5h1.5v4.1H3.4V4.2Z"
-          fill="currentColor"
-        />
+        <path d="M8.8 2.6h4.6v4.6h-1.5V5.1L7 10l-1-1 4.9-4.9H8.8V2.6ZM3.4 4.2h4.1v1.5H4.9v5.4h5.4V8.5h1.5v4.1H3.4V4.2Z" fill="currentColor" />
       </svg>
     );
   }
@@ -1244,10 +1480,7 @@ function Icon({ name, className }: { name: IconName; className?: string }) {
   if (name === "mail") {
     return (
       <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
-        <path
-          d="M2.4 4.1h11.2v7.8H2.4V4.1Zm1.5 1.5v.2L8 8.5l4.1-2.7v-.2H3.9Zm8.2 4L8 12.3 3.9 9.6v.8h8.2v-.8Z"
-          fill="currentColor"
-        />
+        <path d="M2.4 4.1h11.2v7.8H2.4V4.1Zm1.5 1.5v.2L8 8.5l4.1-2.7v-.2H3.9Zm8.2 4L8 12.3 3.9 9.6v.8h8.2v-.8Z" fill="currentColor" />
       </svg>
     );
   }
@@ -1266,10 +1499,7 @@ function Icon({ name, className }: { name: IconName; className?: string }) {
   if (name === "music") {
     return (
       <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
-        <path
-          d="M11.6 2.4v8.2a2 2 0 1 1-1.5-1.9V5.4L6.2 6.2v5.3a2 2 0 1 1-1.5-1.9V4.8l6.9-1.4Z"
-          fill="currentColor"
-        />
+        <path d="M11.6 2.4v8.2a2 2 0 1 1-1.5-1.9V5.4L6.2 6.2v5.3a2 2 0 1 1-1.5-1.9V4.8l6.9-1.4Z" fill="currentColor" />
       </svg>
     );
   }
@@ -1310,10 +1540,7 @@ function Icon({ name, className }: { name: IconName; className?: string }) {
   if (name === "open") {
     return (
       <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
-        <path
-          d="M8.8 2.6h4.6v4.6h-1.5V5.1L7 10l-1-1 4.9-4.9H8.8V2.6ZM3.4 4.2h4.1v1.5H4.9v5.4h5.4V8.5h1.5v4.1H3.4V4.2Z"
-          fill="currentColor"
-        />
+        <path d="M8.8 2.6h4.6v4.6h-1.5V5.1L7 10l-1-1 4.9-4.9H8.8V2.6ZM3.4 4.2h4.1v1.5H4.9v5.4h5.4V8.5h1.5v4.1H3.4V4.2Z" fill="currentColor" />
       </svg>
     );
   }
@@ -1365,10 +1592,7 @@ function Icon({ name, className }: { name: IconName; className?: string }) {
   if (name === "edit") {
     return (
       <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
-        <path
-          d="M10.8 2.4 13.6 5 6.3 12.4l-3.4.8.8-3.4 7.1-7.4Zm-.8 2.2-5 5.2-.3 1.2 1.2-.3 5-5.1-.9-1ZM3.1 13h9.8v1.4H3.1V13Z"
-          fill="currentColor"
-        />
+        <path d="M10.8 2.4 13.6 5 6.3 12.4l-3.4.8.8-3.4 7.1-7.4Zm-.8 2.2-5 5.2-.3 1.2 1.2-.3 5-5.1-.9-1ZM3.1 13h9.8v1.4H3.1V13Z" fill="currentColor" />
       </svg>
     );
   }
@@ -1403,6 +1627,41 @@ function Icon({ name, className }: { name: IconName; className?: string }) {
     );
   }
 
+  if (name === "grip") {
+    return (
+      <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
+        <path d="M4 3h2v2H4V3Zm6 0h2v2h-2V3ZM4 7h2v2H4V7Zm6 0h2v2h-2V7Zm-6 4h2v2H4v-2Zm6 0h2v2h-2v-2Z" fill="currentColor" />
+      </svg>
+    );
+  }
+
+  if (name === "resizeHorizontal") {
+    return (
+      <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
+        <path d="m5.4 3.6 1 1L4.1 7h7.8L9.6 4.6l1-1L14.7 8l-4.1 4.4-1-1 2.3-2.4H4.1l2.3 2.4-1 1L1.3 8l4.1-4.4Z" fill="currentColor" />
+      </svg>
+    );
+  }
+
+  if (name === "resizeVertical") {
+    return (
+      <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
+        <path d="m3.6 5.4 1 1L7 4.1v7.8l-2.4-2.3-1 1L8 14.7l4.4-4.1-1-1L9 11.9V4.1l2.4 2.3 1-1L8 1.3 3.6 5.4Z" fill="currentColor" />
+      </svg>
+    );
+  }
+
+  if (name === "more") {
+    return (
+      <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
+        <path
+          d="M3.2 6.8a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4Zm4.8 0a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4Zm4.8 0a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4Z"
+          fill="currentColor"
+        />
+      </svg>
+    );
+  }
+
   return (
     <svg aria-hidden="true" className={className} viewBox="0 0 16 16">
       <path
@@ -1413,16 +1672,32 @@ function Icon({ name, className }: { name: IconName; className?: string }) {
   );
 }
 
-function makeWidget(type: Widget["type"], index: number): Widget {
+function makeWidget(type: Widget["type"], index: number, memoMode?: MemoMode): Widget {
   const x = 60 + (index % 4) * 88;
   const y = 120 + index * 32;
 
-  if (type === "note") {
+  if (type === "note" || type === "markdown") {
+    const resolvedMemoMode = memoMode ?? (type === "markdown" ? "markdown" : "todo");
+
+    if (resolvedMemoMode === "markdown") {
+      return {
+        id: createId("markdown"),
+        type: "markdown",
+        title: "Fresh markdown",
+        source: "## New card\nWrite something worth seeing every morning.",
+        x,
+        y,
+        width: 360,
+        height: 280,
+      };
+    }
+
     return {
       id: createId("note"),
       type: "note",
-      title: "Fresh note",
-      body: "New reminder",
+      title: "Memo",
+      body: resolvedMemoMode === "plain" ? "새 메모" : "새 할 일",
+      memoMode: resolvedMemoMode,
       noteTone: "cream",
       x,
       y,
@@ -1461,19 +1736,6 @@ function makeWidget(type: Widget["type"], index: number): Widget {
       height: LINK_ICON_HEIGHT,
       inventoryWidth: 360,
       inventoryHeight: 280,
-    };
-  }
-
-  if (type === "markdown") {
-    return {
-      id: createId("markdown"),
-      type: "markdown",
-      title: "Fresh markdown",
-      source: "## New card\nWrite something worth seeing every morning.",
-      x,
-      y,
-      width: 360,
-      height: 280,
     };
   }
 
@@ -1588,21 +1850,31 @@ function getTodoCheckKey(widgetId: string, dateKey: string, line: string, index:
 }
 
 export function PersonalMemoBoard() {
+  const anchoredInitialWidgets = useMemo(() => initialWidgets.map(ensureWidgetPositionRatio), []);
   const boardRef = useRef<HTMLDivElement | null>(null);
   const interactionRef = useRef<InteractionState | null>(null);
-  const hasHydratedRef = useRef(false);
   const saveTimerRef = useRef<number | null>(null);
-  const widgetsRef = useRef<Widget[]>(initialWidgets);
+  const saveHideTimerRef = useRef<number | null>(null);
+  const hasPersistedInitialStateRef = useRef(false);
+  const widgetsRef = useRef<Widget[]>(anchoredInitialWidgets);
   const openInventoryWidgetIdRef = useRef<string | null>(null);
   const [theme, setTheme] = useState<ThemeMode>("cork");
-  const [widgets, setWidgets] = useState<Widget[]>(initialWidgets);
+  const [widgets, setWidgets] = useState<Widget[]>(anchoredInitialWidgets);
+  const [widgetLayerOrder, setWidgetLayerOrder] = useState(() => anchoredInitialWidgets.map((widget) => widget.id));
   const [stackedGrid, setStackedGrid] = useState<StackedGridState>(createEmptyStackedGridState);
   const [activeWidgetId, setActiveWidgetId] = useState<string | null>(null);
-  const [saveStatus, setSaveStatus] = useState("Starter board loaded.");
+  const [hasHydrated, setHasHydrated] = useState(false);
+  const [saveToastPhase, setSaveToastPhase] = useState<SaveToastPhase>(null);
   const [now, setNow] = useState<Date | null>(null);
   const [boardWidth, setBoardWidth] = useState(BOARD_BASE_WIDTH);
+  const [boardViewportHeight, setBoardViewportHeight] = useState(800);
+  const [isStackedLayout, setIsStackedLayout] = useState(false);
   const [openPanel, setOpenPanel] = useState<"theme" | "widgets" | null>(null);
   const [activeSettingsWidgetId, setActiveSettingsWidgetId] = useState<string | null>(null);
+  const [editingWidgetId, setEditingWidgetId] = useState<string | null>(null);
+  const [openWidgetMenuId, setOpenWidgetMenuId] = useState<string | null>(null);
+  const [widgetMenuPlacement, setWidgetMenuPlacement] = useState<PopoverPlacement | null>(null);
+  const [pendingDeleteWidgetId, setPendingDeleteWidgetId] = useState<string | null>(null);
   const [stackedEditMode, setStackedEditMode] = useState(false);
   const [stackedDragWidgetId, setStackedDragWidgetId] = useState<string | null>(null);
   const [settingsPopoverPlacement, setSettingsPopoverPlacement] = useState<PopoverPlacement | null>(null);
@@ -1617,6 +1889,8 @@ export function PersonalMemoBoard() {
   const [inventoryDrag, setInventoryDrag] = useState<InventoryDragState | null>(null);
   const [collectingLinkIds, setCollectingLinkIds] = useState<string[]>([]);
   const [placingWidgetType, setPlacingWidgetType] = useState<Widget["type"] | null>(null);
+  const [placingMemoMode, setPlacingMemoMode] = useState<MemoMode | null>(null);
+  const [memoTypePickerOpen, setMemoTypePickerOpen] = useState(false);
   const [placementPoint, setPlacementPoint] = useState<PlacementPoint | null>(null);
   const activeInventoryWidget = widgets.find((widget): widget is LinkGroupWidget => widget.id === openInventoryWidgetId && widget.type === "linkGroup") ?? null;
   const activeContentModalWidget = widgets.find((widget): widget is NoteWidget => widget.id === openContentModalWidgetId && widget.type === "note") ?? null;
@@ -1627,7 +1901,12 @@ export function PersonalMemoBoard() {
   }, [widgets]);
 
   useEffect(() => {
-    setStackedGrid((currentGrid) => normalizeStoredStackedGrid(widgets, currentGrid));
+    setWidgetLayerOrder((currentOrder) => {
+      const nextOrder = normalizeWidgetLayerOrder(widgets, currentOrder);
+      const isUnchanged = nextOrder.length === currentOrder.length && nextOrder.every((widgetId, index) => widgetId === currentOrder[index]);
+
+      return isUnchanged ? currentOrder : nextOrder;
+    });
   }, [widgets]);
 
   useEffect(() => {
@@ -1635,34 +1914,29 @@ export function PersonalMemoBoard() {
   }, [openInventoryWidgetId]);
 
   useEffect(() => {
-    const saved =
-      window.localStorage.getItem(STORAGE_KEY) ??
-      window.localStorage.getItem("personal-memo-board/v11") ??
-      window.localStorage.getItem("personal-memo-board/v7");
+    const saved = window.localStorage.getItem(STORAGE_KEY);
     if (saved) {
       try {
         const parsed = JSON.parse(saved) as StoredState;
         if (isThemeMode(parsed.theme) && parsed.widgets) {
-          startTransition(() => {
-            setTheme(parsed.theme);
-            const normalizedWidgets = normalizeStoredWidgets(parsed.widgets);
-            setWidgets(normalizedWidgets);
-            setStackedGrid(normalizeStoredStackedGrid(normalizedWidgets, parsed.stackedGrid, parsed.stackedLayout));
-            setTodoChecks(parsed.todoChecks && typeof parsed.todoChecks === "object" ? parsed.todoChecks : {});
-            setTodoListsByDate(parsed.todoListsByDate && typeof parsed.todoListsByDate === "object" ? parsed.todoListsByDate : {});
-            if (isDateKey(parsed.selectedTodoDate)) {
-              setSelectedTodoDate(parsed.selectedTodoDate);
-              setTodoCalendarMonth(formatMonthKey(dateFromKey(parsed.selectedTodoDate)));
-            }
-            setSaveStatus("Loaded your saved board.");
-          });
+          setTheme(parsed.theme);
+          const normalizedWidgets = normalizeStoredWidgets(parsed.widgets);
+          setWidgets(normalizedWidgets);
+          setWidgetLayerOrder(normalizeWidgetLayerOrder(normalizedWidgets, parsed.widgetLayerOrder));
+          setStackedGrid(normalizeStoredStackedGrid(normalizedWidgets, parsed.stackedGrid, parsed.stackedLayout));
+          setTodoChecks(parsed.todoChecks && typeof parsed.todoChecks === "object" ? parsed.todoChecks : {});
+          setTodoListsByDate(parsed.todoListsByDate && typeof parsed.todoListsByDate === "object" ? parsed.todoListsByDate : {});
+          if (isDateKey(parsed.selectedTodoDate)) {
+            setSelectedTodoDate(parsed.selectedTodoDate);
+            setTodoCalendarMonth(formatMonthKey(dateFromKey(parsed.selectedTodoDate)));
+          }
         }
       } catch {
-        setSaveStatus("Using starter board because saved data could not be read.");
+        // Keep the starter board when legacy local data cannot be normalized.
       }
     }
 
-    hasHydratedRef.current = true;
+    setHasHydrated(true);
   }, []);
 
   useEffect(() => {
@@ -1684,14 +1958,15 @@ export function PersonalMemoBoard() {
       return;
     }
 
-    const syncBoardWidth = () => {
+    const syncBoardSize = () => {
       setBoardWidth(board.clientWidth);
+      setBoardViewportHeight(board.clientHeight);
     };
 
-    syncBoardWidth();
+    syncBoardSize();
 
     const resizeObserver = new ResizeObserver(() => {
-      syncBoardWidth();
+      syncBoardSize();
     });
 
     resizeObserver.observe(board);
@@ -1701,32 +1976,108 @@ export function PersonalMemoBoard() {
     };
   }, []);
 
+  useLayoutEffect(() => {
+    let currentMode = window.innerWidth <= BOARD_STACK_BREAKPOINT;
+    let pendingMode: boolean | null = null;
+    let settleTimer: number | null = null;
+
+    setIsStackedLayout(currentMode);
+
+    const clearPendingMode = () => {
+      pendingMode = null;
+
+      if (settleTimer !== null) {
+        window.clearTimeout(settleTimer);
+        settleTimer = null;
+      }
+    };
+
+    const handleResize = () => {
+      const nextMode = currentMode ? window.innerWidth < BOARD_STACK_EXIT_WIDTH : window.innerWidth <= BOARD_STACK_ENTER_WIDTH;
+
+      if (nextMode === currentMode) {
+        clearPendingMode();
+        return;
+      }
+
+      if (pendingMode !== nextMode) {
+        clearPendingMode();
+        pendingMode = nextMode;
+      }
+
+      if (settleTimer !== null) {
+        window.clearTimeout(settleTimer);
+      }
+
+      settleTimer = window.setTimeout(() => {
+        currentMode = nextMode;
+        pendingMode = null;
+        settleTimer = null;
+        setIsStackedLayout(nextMode);
+      }, BOARD_LAYOUT_SETTLE_DELAY);
+    };
+
+    window.addEventListener("resize", handleResize, { passive: true });
+
+    return () => {
+      clearPendingMode();
+      window.removeEventListener("resize", handleResize);
+    };
+  }, []);
+
   useEffect(() => {
-    if (!hasHydratedRef.current) {
+    if (!hasHydrated) {
       return;
     }
 
-    window.localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({
-        theme,
-        widgets,
-        stackedGrid,
-        todoChecks,
-        todoListsByDate,
-        selectedTodoDate,
-      } satisfies StoredState),
-    );
-    setSaveStatus("Saved locally.");
+    const serializedState = JSON.stringify({
+      theme,
+      widgets,
+      widgetLayerOrder,
+      stackedGrid,
+      todoChecks,
+      todoListsByDate,
+      selectedTodoDate,
+    } satisfies StoredState);
+
+    if (!hasPersistedInitialStateRef.current) {
+      hasPersistedInitialStateRef.current = true;
+      window.localStorage.setItem(STORAGE_KEY, serializedState);
+      return;
+    }
 
     if (saveTimerRef.current !== null) {
       window.clearTimeout(saveTimerRef.current);
     }
 
+    if (saveHideTimerRef.current !== null) {
+      window.clearTimeout(saveHideTimerRef.current);
+    }
+
+    setSaveToastPhase("saving");
     saveTimerRef.current = window.setTimeout(() => {
-      setSaveStatus("All changes saved locally.");
-    }, 1200);
-  }, [selectedTodoDate, stackedGrid, theme, todoChecks, todoListsByDate, widgets]);
+      try {
+        window.localStorage.setItem(STORAGE_KEY, serializedState);
+        setSaveToastPhase("saved");
+      } catch {
+        setSaveToastPhase("error");
+      }
+
+      saveHideTimerRef.current = window.setTimeout(() => {
+        setSaveToastPhase(null);
+      }, 1400);
+    }, 280);
+
+    return () => {
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+      }
+
+      if (saveHideTimerRef.current !== null) {
+        window.clearTimeout(saveHideTimerRef.current);
+      }
+    };
+  }, [hasHydrated, selectedTodoDate, stackedGrid, theme, todoChecks, todoListsByDate, widgetLayerOrder, widgets]);
 
   useEffect(() => {
     const handlePointerMove = (event: PointerEvent) => {
@@ -1750,11 +2101,14 @@ export function PersonalMemoBoard() {
         return;
       }
 
+      event.preventDefault();
       const boardRect = board.getBoundingClientRect();
-      const scale = boardWidth <= BOARD_STACK_BREAKPOINT ? 1 : Math.min(1, boardRect.width / BOARD_BASE_WIDTH);
+      const metrics = getBoardViewportMetrics(boardRect);
+      const scale = isStackedLayout ? 1 : metrics.scale;
       const deltaX = (event.clientX - interaction.startPointerX) / scale;
       const deltaY = (event.clientY - interaction.startPointerY) / scale;
-      const usableBoardWidth = boardRect.width / scale;
+      const usableBoardWidth = metrics.logicalWidth;
+      const usableBoardHeight = metrics.logicalHeight;
 
       setWidgets((currentWidgets) =>
         currentWidgets.map((widget) => {
@@ -1763,12 +2117,15 @@ export function PersonalMemoBoard() {
           }
 
           if (interaction.mode === "move") {
-            const nextX = clamp(interaction.startX + deltaX, 0, Math.max(usableBoardWidth - widget.width, 0));
-            const nextY = clamp(interaction.startY + deltaY, 0, 1600);
+            const maxX = Math.max(usableBoardWidth - widget.width, 0);
+            const maxY = Math.max(usableBoardHeight - widget.height, BOARD_TOP_SAFE_ZONE);
+            const nextX = clamp(snapToBoardGrid(interaction.startX + deltaX), 0, maxX);
+            const nextY = clamp(snapToBoardGrid(interaction.startY + deltaY), BOARD_TOP_SAFE_ZONE, maxY);
             return {
               ...widget,
               x: nextX,
               y: nextY,
+              positionRatio: normalizeWidgetPosition(nextX, nextY, widget.width, widget.height, usableBoardWidth, usableBoardHeight),
             };
           }
 
@@ -1778,8 +2135,8 @@ export function PersonalMemoBoard() {
             }
 
             const minimumSize = getInventoryMinimumSize();
-            const nextWidth = clamp(interaction.startWidth + deltaX, minimumSize.width, 620);
-            const nextHeight = clamp(interaction.startHeight + deltaY, minimumSize.height, 520);
+            const nextWidth = snapToBoardGrid(clamp(interaction.startWidth + deltaX, minimumSize.width, 620));
+            const nextHeight = snapToBoardGrid(clamp(interaction.startHeight + deltaY, minimumSize.height, 520));
 
             return {
               ...widget,
@@ -1789,16 +2146,17 @@ export function PersonalMemoBoard() {
           }
 
           const minimumSize = getResizeMinimumSize(widget, scale);
-          const nextWidth = clamp(
-            interaction.startWidth + deltaX,
-            minimumSize.width,
-            Math.max(usableBoardWidth - interaction.startX, minimumSize.width),
-          );
-          const nextHeight = clamp(interaction.startHeight + deltaY, minimumSize.height, 720);
+          const maximumWidth = Math.max(usableBoardWidth - interaction.startX, minimumSize.width);
+          const maximumHeight = Math.max(usableBoardHeight - interaction.startY, minimumSize.height);
+          const nextWidth = clamp(snapToBoardGrid(interaction.startWidth + deltaX), minimumSize.width, maximumWidth);
+          const nextHeight = clamp(snapToBoardGrid(interaction.startHeight + deltaY), minimumSize.height, maximumHeight);
           return {
             ...widget,
+            x: interaction.startX,
+            y: interaction.startY,
             width: nextWidth,
             height: nextHeight,
+            positionRatio: normalizeWidgetPosition(interaction.startX, interaction.startY, nextWidth, nextHeight, usableBoardWidth, usableBoardHeight),
           };
         }),
       );
@@ -1810,10 +2168,16 @@ export function PersonalMemoBoard() {
 
         if (board) {
           const boardRect = board.getBoundingClientRect();
-          const scale = boardWidth <= BOARD_STACK_BREAKPOINT ? 1 : Math.min(1, boardRect.width / BOARD_BASE_WIDTH);
-          const usableBoardWidth = boardRect.width / scale;
+          const metrics = getBoardViewportMetrics(boardRect);
+          const scale = isStackedLayout ? 1 : metrics.scale;
+          const usableBoardWidth = metrics.logicalWidth;
+          const usableBoardHeight = metrics.logicalHeight;
           const nextX = clamp((event.clientX - boardRect.left) / scale - LINK_ICON_WIDTH / 2, 0, Math.max(usableBoardWidth - LINK_ICON_WIDTH, 0));
-          const nextY = clamp((event.clientY - boardRect.top) / scale - LINK_ICON_HEIGHT / 2, 0, 1600);
+          const nextY = clamp(
+            (event.clientY - boardRect.top) / scale - LINK_ICON_HEIGHT / 2,
+            BOARD_TOP_SAFE_ZONE,
+            Math.max(usableBoardHeight - LINK_ICON_HEIGHT, BOARD_TOP_SAFE_ZONE),
+          );
           const movedLink = inventoryDrag.link;
 
           setWidgets((currentWidgets) => [
@@ -1837,6 +2201,7 @@ export function PersonalMemoBoard() {
               tone: movedLink.tone,
               x: nextX,
               y: nextY,
+              positionRatio: normalizeWidgetPosition(nextX, nextY, LINK_ICON_WIDTH, LINK_ICON_HEIGHT, usableBoardWidth, usableBoardHeight),
               width: LINK_ICON_WIDTH,
               height: LINK_ICON_HEIGHT,
             },
@@ -1893,7 +2258,6 @@ export function PersonalMemoBoard() {
         });
 
         if (absorbedLinkLabel) {
-          setSaveStatus(`${absorbedLinkLabel} collected.`);
           setOpenInventoryWidgetId(targetInventoryWidget.id);
         }
       }
@@ -1909,38 +2273,38 @@ export function PersonalMemoBoard() {
       window.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("pointerup", handlePointerUp);
     };
-  }, [boardWidth, inventoryDrag]);
+  }, [boardViewportHeight, boardWidth, inventoryDrag, isStackedLayout, widgetLayerOrder]);
 
   function getPrimaryInventoryWidgetFromSnapshot() {
     const currentWidgets = widgetsRef.current;
     const openInventoryId = openInventoryWidgetIdRef.current;
 
     return (
-      (openInventoryId
-        ? currentWidgets.find((widget): widget is LinkGroupWidget => widget.id === openInventoryId && widget.type === "linkGroup")
-        : null) ?? currentWidgets.find((widget): widget is LinkGroupWidget => widget.type === "linkGroup") ?? null
+      (openInventoryId ? currentWidgets.find((widget): widget is LinkGroupWidget => widget.id === openInventoryId && widget.type === "linkGroup") : null) ??
+      currentWidgets.find((widget): widget is LinkGroupWidget => widget.type === "linkGroup") ??
+      null
     );
   }
 
   function isPointInsideInventoryPanel(clientX: number, clientY: number, inventoryWidget: LinkGroupWidget) {
     const board = boardRef.current;
 
-    if (!board || boardWidth <= BOARD_STACK_BREAKPOINT) {
+    if (!board || isStackedLayout) {
       return false;
     }
 
     const boardRect = board.getBoundingClientRect();
-    const scale = Math.min(1, boardRect.width / BOARD_BASE_WIDTH);
-    const clipLeft = boardRect.left + inventoryWidget.x * scale;
-    const clipTop = boardRect.top + inventoryWidget.y * scale;
+    const metrics = getBoardViewportMetrics(boardRect);
+    const currentLayout = projectDesktopWidgetLayout(widgetsRef.current, widgetLayerOrder, metrics.logicalWidth, metrics.logicalHeight);
+    const inventoryPosition = currentLayout[inventoryWidget.id] ?? resolveWidgetPosition(inventoryWidget, metrics.logicalWidth, metrics.logicalHeight);
+    const scale = metrics.scale;
+    const clipLeft = boardRect.left + inventoryPosition.x * scale;
+    const clipTop = boardRect.top + inventoryPosition.y * scale;
     const isOnClip =
-      clientX >= clipLeft &&
-      clientX <= clipLeft + LINK_ICON_WIDTH * scale &&
-      clientY >= clipTop &&
-      clientY <= clipTop + LINK_ICON_HEIGHT * scale;
+      clientX >= clipLeft && clientX <= clipLeft + inventoryWidget.width * scale && clientY >= clipTop && clientY <= clipTop + inventoryWidget.height * scale;
 
-    const panelLeft = boardRect.left + (inventoryWidget.x + LINK_ICON_WIDTH + 14) * scale;
-    const panelTop = boardRect.top + inventoryWidget.y * scale;
+    const panelLeft = boardRect.left + (inventoryPosition.x + inventoryWidget.width + 16) * scale;
+    const panelTop = boardRect.top + inventoryPosition.y * scale;
     const panelWidth = (inventoryWidget.inventoryWidth ?? 360) * scale;
     const panelHeight = (inventoryWidget.inventoryHeight ?? 280) * scale;
     const isOnPanel =
@@ -2021,9 +2385,17 @@ export function PersonalMemoBoard() {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setActiveSettingsWidgetId(null);
+        setEditingWidgetId(null);
+        setOpenWidgetMenuId(null);
+        setPendingDeleteWidgetId(null);
         setStackedEditMode(false);
         setStackedDragWidgetId(null);
         setOpenContentModalWidgetId(null);
+        setOpenPanel(null);
+        setMemoTypePickerOpen(false);
+        setPlacingWidgetType(null);
+        setPlacingMemoMode(null);
+        setPlacementPoint(null);
       }
     };
 
@@ -2034,11 +2406,17 @@ export function PersonalMemoBoard() {
         return;
       }
 
-      if (target.closest("[data-settings-popover='true']") || target.closest("[data-settings-trigger='true']")) {
+      if (
+        target.closest("[data-settings-popover='true']") ||
+        target.closest("[data-settings-trigger='true']") ||
+        target.closest("[data-widget-menu='true']") ||
+        target.closest("[data-widget-menu-trigger='true']")
+      ) {
         return;
       }
 
       setActiveSettingsWidgetId(null);
+      setOpenWidgetMenuId(null);
     };
 
     document.addEventListener("keydown", handleKeyDown);
@@ -2051,32 +2429,43 @@ export function PersonalMemoBoard() {
   }, []);
 
   function beginInteraction(widget: Widget, mode: InteractionState["mode"], event: ReactPointerEvent) {
-    if (boardWidth <= BOARD_STACK_BREAKPOINT || event.button !== 0) {
+    if (isStackedLayout || event.button !== 0) {
       return;
     }
 
     event.preventDefault();
     setActiveSettingsWidgetId(null);
-    const activeBoardScale = boardWidth <= BOARD_STACK_BREAKPOINT ? 1 : Math.min(1, boardWidth / BOARD_BASE_WIDTH);
+    bringWidgetToFront(widget.id);
+    const board = boardRef.current;
+    const boardMetrics = board
+      ? getBoardViewportMetrics(board.getBoundingClientRect())
+      : {
+          scale: Math.min(1, boardWidth / BOARD_BASE_WIDTH),
+          logicalWidth: BOARD_BASE_WIDTH,
+          logicalHeight: boardViewportHeight,
+        };
+    const currentLayout = projectDesktopWidgetLayout(widgetsRef.current, widgetLayerOrder, boardMetrics.logicalWidth, boardMetrics.logicalHeight);
+    const resolvedPosition = currentLayout[widget.id] ?? resolveWidgetPosition(widget, boardMetrics.logicalWidth, boardMetrics.logicalHeight);
+    const activeBoardScale = boardMetrics.scale;
     const minimumSize = mode === "resize" ? getResizeMinimumSize(widget, activeBoardScale) : getMinimumSize(widget);
     const startWidth = mode === "resize" ? Math.max(widget.width, minimumSize.width) : widget.width;
     const startHeight = mode === "resize" ? Math.max(widget.height, minimumSize.height) : widget.height;
 
-    if (mode === "resize" && (widget.width < minimumSize.width || widget.height < minimumSize.height)) {
-      updateWidget(widget.id, (currentWidget) => ({
-        ...currentWidget,
-        width: Math.max(currentWidget.width, minimumSize.width),
-        height: Math.max(currentWidget.height, minimumSize.height),
-      }));
-    }
+    setWidgets((currentWidgets) =>
+      currentWidgets.map((currentWidget) => {
+        const currentPosition = currentLayout[currentWidget.id];
+
+        return currentPosition ? { ...currentWidget, x: currentPosition.x, y: currentPosition.y } : currentWidget;
+      }),
+    );
 
     interactionRef.current = {
       widgetId: widget.id,
       mode,
       startPointerX: event.clientX,
       startPointerY: event.clientY,
-      startX: widget.x,
-      startY: widget.y,
+      startX: resolvedPosition.x,
+      startY: resolvedPosition.y,
       startWidth,
       startHeight,
     };
@@ -2084,9 +2473,11 @@ export function PersonalMemoBoard() {
   }
 
   function updateWidget(widgetId: string, mutate: (widget: Widget) => Widget) {
-    setWidgets((currentWidgets) =>
-      currentWidgets.map((widget) => (widget.id === widgetId ? mutate(widget) : widget)),
-    );
+    setWidgets((currentWidgets) => currentWidgets.map((widget) => (widget.id === widgetId ? mutate(widget) : widget)));
+  }
+
+  function bringWidgetToFront(widgetId: string) {
+    setWidgetLayerOrder((currentOrder) => [...currentOrder.filter((currentWidgetId) => currentWidgetId !== widgetId), widgetId]);
   }
 
   function getTodoLines(widget: NoteWidget, dateKey = selectedTodoDate) {
@@ -2170,6 +2561,9 @@ export function PersonalMemoBoard() {
   function removeWidget(widgetId: string) {
     setWidgets((currentWidgets) => currentWidgets.filter((widget) => widget.id !== widgetId));
     setActiveSettingsWidgetId((currentWidgetId) => (currentWidgetId === widgetId ? null : currentWidgetId));
+    setEditingWidgetId((currentWidgetId) => (currentWidgetId === widgetId ? null : currentWidgetId));
+    setOpenWidgetMenuId((currentWidgetId) => (currentWidgetId === widgetId ? null : currentWidgetId));
+    setPendingDeleteWidgetId((currentWidgetId) => (currentWidgetId === widgetId ? null : currentWidgetId));
     setOpenContentModalWidgetId((currentWidgetId) => (currentWidgetId === widgetId ? null : currentWidgetId));
     setTodoListsByDate((currentLists) => {
       const { [widgetId]: _removed, ...remainingLists } = currentLists;
@@ -2177,13 +2571,21 @@ export function PersonalMemoBoard() {
     });
   }
 
-  function addWidget(type: Widget["type"]) {
-    setWidgets((currentWidgets) => [...currentWidgets, makeWidget(type, currentWidgets.length)]);
-    setSaveStatus(`${type} widget added.`);
+  function addWidget(type: Widget["type"], memoMode?: MemoMode) {
+    setWidgets((currentWidgets) => [...currentWidgets, ensureWidgetPositionRatio(makeWidget(type, currentWidgets.length, memoMode))]);
     setOpenPanel(null);
+    setMemoTypePickerOpen(false);
   }
 
   function beginPlacement(type: Widget["type"]) {
+    if (type === "note") {
+      setMemoTypePickerOpen((currentValue) => !currentValue);
+      return;
+    }
+
+    setMemoTypePickerOpen(false);
+    setPlacingMemoMode(null);
+
     if (isStackedLayout) {
       addWidget(type);
       return;
@@ -2192,6 +2594,23 @@ export function PersonalMemoBoard() {
     setOpenPanel(null);
     setActiveSettingsWidgetId(null);
     setPlacingWidgetType(type);
+    setPlacementPoint(null);
+  }
+
+  function beginMemoPlacement(memoMode: MemoMode) {
+    const widgetType: Widget["type"] = memoMode === "markdown" ? "markdown" : "note";
+
+    setMemoTypePickerOpen(false);
+
+    if (isStackedLayout) {
+      addWidget(widgetType, memoMode);
+      return;
+    }
+
+    setOpenPanel(null);
+    setActiveSettingsWidgetId(null);
+    setPlacingWidgetType(widgetType);
+    setPlacingMemoMode(memoMode);
     setPlacementPoint(null);
   }
 
@@ -2214,16 +2633,51 @@ export function PersonalMemoBoard() {
       top: clamp(nextTop, 16, Math.max(16, window.innerHeight - 420)),
     });
     setActiveSettingsWidgetId(widgetId);
+    setOpenWidgetMenuId(null);
     setOpenPanel(null);
   }
 
+  function openMenuForWidget(widgetId: string, event: ReactMouseEvent<HTMLButtonElement>) {
+    event.stopPropagation();
+
+    if (openWidgetMenuId === widgetId) {
+      setOpenWidgetMenuId(null);
+      return;
+    }
+
+    const triggerRect = event.currentTarget.getBoundingClientRect();
+    const menuWidth = 196;
+    const menuHeight = 168;
+    const nextTop = triggerRect.bottom + 6 + menuHeight <= window.innerHeight - 12 ? triggerRect.bottom + 6 : triggerRect.top - menuHeight - 6;
+
+    setWidgetMenuPlacement({
+      left: clamp(triggerRect.right - menuWidth, 12, Math.max(12, window.innerWidth - menuWidth - 12)),
+      top: clamp(nextTop, 12, Math.max(12, window.innerHeight - menuHeight - 12)),
+    });
+    setOpenWidgetMenuId(widgetId);
+    setActiveSettingsWidgetId(null);
+    setOpenPanel(null);
+  }
+
+  function toggleWidgetEditing(widget: NoteWidget | MarkdownWidget) {
+    const isEditing = editingWidgetId === widget.id;
+
+    if (isEditing && widget.type === "note" && getMemoMode(widget) === "todo") {
+      replaceTodoLines(widget, selectedTodoDate, splitTodoLines(getTodoLines(widget).join("\n")));
+    }
+
+    setEditingWidgetId(isEditing ? null : widget.id);
+    setOpenWidgetMenuId(null);
+  }
+
   function beginInventoryResize(widget: LinkGroupWidget, event: ReactPointerEvent) {
-    if (boardWidth <= BOARD_STACK_BREAKPOINT || event.button !== 0) {
+    if (isStackedLayout || event.button !== 0) {
       return;
     }
 
     event.preventDefault();
     event.stopPropagation();
+    bringWidgetToFront(widget.id);
     const minimumSize = getInventoryMinimumSize();
 
     interactionRef.current = {
@@ -2290,13 +2744,13 @@ export function PersonalMemoBoard() {
     }
 
     const boardRect = boardRef.current.getBoundingClientRect();
-    const scale = Math.min(1, boardRect.width / BOARD_BASE_WIDTH);
+    const { scale, logicalWidth, logicalHeight } = getBoardViewportMetrics(boardRect);
     const starterSize = getWidgetStarterSize(placingWidgetType);
-    const x = clamp((clientX - boardRect.left) / scale - starterSize.width / 2, 0, BOARD_BASE_WIDTH - starterSize.width);
+    const x = clamp((clientX - boardRect.left) / scale - starterSize.width / 2, 0, Math.max(logicalWidth - starterSize.width, 0));
     const y = clamp(
       (clientY - boardRect.top) / scale - starterSize.height / 2,
       BOARD_TOP_SAFE_ZONE,
-      Math.max(1600 - starterSize.height, BOARD_TOP_SAFE_ZONE),
+      Math.max(logicalHeight - starterSize.height, BOARD_TOP_SAFE_ZONE),
     );
 
     setPlacementPoint({ x, y });
@@ -2312,9 +2766,12 @@ export function PersonalMemoBoard() {
       x: 56,
       y: BOARD_TOP_SAFE_ZONE,
     };
+    const placementMetrics = boardRef.current
+      ? getBoardViewportMetrics(boardRef.current.getBoundingClientRect())
+      : { logicalWidth: BOARD_BASE_WIDTH, logicalHeight: 800 };
 
     setWidgets((currentWidgets) => {
-      const starterWidget = makeWidget(placingWidgetType, currentWidgets.length);
+      const starterWidget = makeWidget(placingWidgetType, currentWidgets.length, placingMemoMode ?? undefined);
 
       return [
         ...currentWidgets,
@@ -2322,13 +2779,21 @@ export function PersonalMemoBoard() {
           ...starterWidget,
           x: point.x,
           y: point.y,
+          positionRatio: normalizeWidgetPosition(
+            point.x,
+            point.y,
+            starterSize.width,
+            starterSize.height,
+            placementMetrics.logicalWidth,
+            placementMetrics.logicalHeight,
+          ),
           width: starterSize.width,
           height: starterSize.height,
         },
       ];
     });
-    setSaveStatus(`${placingWidgetType} widget placed.`);
     setPlacingWidgetType(null);
+    setPlacingMemoMode(null);
     setPlacementPoint(null);
   }
 
@@ -2343,6 +2808,65 @@ export function PersonalMemoBoard() {
         noteTone,
       };
     });
+  }
+
+  function setMemoMode(widgetId: string, memoMode: MemoMode) {
+    setOpenContentModalWidgetId(null);
+
+    const currentMemo = widgets.find(
+      (widget): widget is NoteWidget | MarkdownWidget => widget.id === widgetId && (widget.type === "note" || widget.type === "markdown"),
+    );
+
+    if (currentMemo && memoMode === "todo") {
+      const todoSource =
+        currentMemo.type === "markdown" ? currentMemo.source : currentMemo.memoMode === "plain" ? currentMemo.body : getTodoLines(currentMemo).join("\n");
+
+      setTodoListsByDate((currentLists) => ({
+        ...currentLists,
+        [widgetId]: {
+          ...(currentLists[widgetId] ?? {}),
+          [selectedTodoDate]: splitTodoLines(todoSource),
+        },
+      }));
+    }
+
+    setWidgets((currentWidgets) =>
+      currentWidgets.map((widget) => {
+        if (widget.id !== widgetId || (widget.type !== "note" && widget.type !== "markdown")) {
+          return widget;
+        }
+
+        const baseWidget = {
+          id: widget.id,
+          title: "Memo",
+          positionRatio: widget.positionRatio,
+          x: widget.x,
+          y: widget.y,
+          width: widget.width,
+          height: widget.height,
+        };
+
+        if (memoMode === "markdown") {
+          const source = widget.type === "markdown" ? widget.source : widget.memoMode === "plain" ? widget.body : getTodoLines(widget).join("\n");
+
+          return {
+            ...baseWidget,
+            type: "markdown",
+            source,
+          } satisfies MarkdownWidget;
+        }
+
+        const body = widget.type === "markdown" ? widget.source : widget.memoMode === "plain" ? widget.body : getTodoLines(widget).join("\n");
+
+        return {
+          ...baseWidget,
+          type: "note",
+          body,
+          memoMode,
+          noteTone: widget.type === "note" ? widget.noteTone : "cream",
+        } satisfies NoteWidget;
+      }),
+    );
   }
 
   function updateLink(widgetId: string, linkId: string, patch: Partial<Pick<LinkItem, "label" | "url">>) {
@@ -2446,7 +2970,6 @@ export function PersonalMemoBoard() {
     });
   }
 
-  const isStackedLayout = boardWidth <= BOARD_STACK_BREAKPOINT;
   useEffect(() => {
     if (!isStackedLayout) {
       setStackedEditMode(false);
@@ -2454,7 +2977,12 @@ export function PersonalMemoBoard() {
     }
   }, [isStackedLayout]);
   const boardScale = isStackedLayout ? 1 : Math.min(1, boardWidth / BOARD_BASE_WIDTH);
-  const boardHeight = Math.max(720, ...widgets.map((widget) => widget.y + widget.height + 48)) * boardScale;
+  const logicalBoardWidth = boardWidth / boardScale;
+  const logicalBoardHeight = boardViewportHeight / boardScale;
+  const desktopWidgetLayout = useMemo(
+    () => (isStackedLayout ? {} : projectDesktopWidgetLayout(widgets, widgetLayerOrder, logicalBoardWidth, logicalBoardHeight)),
+    [isStackedLayout, logicalBoardHeight, logicalBoardWidth, widgetLayerOrder, widgets],
+  );
   const displayNow = now ?? new Date(0);
   const isClockLive = now !== null;
   const resolvedStackedGrid = isStackedLayout ? normalizeStoredStackedGrid(widgets, stackedGrid) : stackedGrid;
@@ -2466,9 +2994,10 @@ export function PersonalMemoBoard() {
   }).format(displayNow);
   const todoTodayKey = formatDateKey(now ?? new Date());
   const selectedTodoDateLabel = formatTodoDateLabel(selectedTodoDate);
-  const statusLabel = compactStatusLabel(saveStatus);
   const placementSize = placingWidgetType ? getWidgetStarterSize(placingWidgetType) : null;
   const activeSettingsWidget = widgets.find((widget) => widget.id === activeSettingsWidgetId) ?? null;
+  const activeWidgetMenuWidget = widgets.find((widget) => widget.id === openWidgetMenuId) ?? null;
+  const pendingDeleteWidget = widgets.find((widget) => widget.id === pendingDeleteWidgetId) ?? null;
   const settingsPopoverStyle: CSSProperties | undefined = settingsPopoverPlacement
     ? {
         left: settingsPopoverPlacement.left,
@@ -2478,14 +3007,14 @@ export function PersonalMemoBoard() {
   const inventoryPanelStyle: CSSProperties | undefined =
     activeInventoryWidget && !isStackedLayout
       ? {
-          left: (activeInventoryWidget.x + LINK_ICON_WIDTH + 14) * boardScale,
-          top: activeInventoryWidget.y * boardScale,
+          left: ((desktopWidgetLayout[activeInventoryWidget.id]?.x ?? activeInventoryWidget.x) + activeInventoryWidget.width + 16) * boardScale,
+          top: (desktopWidgetLayout[activeInventoryWidget.id]?.y ?? activeInventoryWidget.y) * boardScale,
           width: (activeInventoryWidget.inventoryWidth ?? 360) * boardScale,
           height: (activeInventoryWidget.inventoryHeight ?? 280) * boardScale,
         }
       : undefined;
   const renderWidget = (widget: Widget, extraClassName?: string) => {
-    const stackedPlacement = isStackedLayout ? resolvedStackedGrid.placements[widget.id] ?? null : null;
+    const stackedPlacement = isStackedLayout ? (resolvedStackedGrid.placements[widget.id] ?? null) : null;
     const stackedOrderIndex = isStackedLayout ? stackedGridOrder.indexOf(widget.id) : -1;
     const canReorderInStack = stackedOrderIndex >= 0;
     const canDragInStack = canReorderInStack && stackedEditMode;
@@ -2494,11 +3023,12 @@ export function PersonalMemoBoard() {
     const stackedContentTier = getStackedContentTier(stackedPlacement);
     const stackedTierClass = isStackedLayout ? styles[`stackedTier${stackedContentTier[0].toUpperCase()}${stackedContentTier.slice(1)}`] : "";
     const visibleItemCount = getVisibleItemCount(stackedPlacement, stackedContentTier);
-    const isMicroSpan = stackedPlacement?.colSpan === 1 && stackedPlacement.rowSpan === 1;
     const isShortSpan = stackedPlacement?.rowSpan === 1;
     const isNarrowSpan = stackedPlacement?.colSpan === 1;
-    const noteTodoLines = widget.type === "note" ? getTodoLines(widget) : [];
+    const noteTodoLines = widget.type === "note" ? (getMemoMode(widget) === "plain" ? widget.body.split("\n") : getTodoLines(widget)) : [];
+    const isEditingWidget = editingWidgetId === widget.id;
     const motionSeed = hashString(widget.id);
+    const widgetLayerIndex = widgetLayerOrder.indexOf(widget.id);
     const widgetClassName = [
       styles.widget,
       activeWidgetId === widget.id ? styles.widgetActive : "",
@@ -2520,6 +3050,7 @@ export function PersonalMemoBoard() {
       .filter(Boolean)
       .join(" ");
     const renderedMinimumSize = getRenderedMinimumSize(widget, boardScale);
+    const desktopPosition = desktopWidgetLayout[widget.id] ?? resolveWidgetPosition(widget, logicalBoardWidth, logicalBoardHeight);
     const widgetStyle: CSSProperties | undefined = isStackedLayout
       ? stackedPlacement
         ? {
@@ -2531,13 +3062,38 @@ export function PersonalMemoBoard() {
           }
         : undefined
       : {
-          left: widget.x * boardScale,
-          top: widget.y * boardScale,
+          left: desktopPosition.x * boardScale,
+          top: desktopPosition.y * boardScale,
           width: widget.width * boardScale,
           height: widget.height * boardScale,
           minWidth: renderedMinimumSize.width,
           minHeight: renderedMinimumSize.height,
+          zIndex: Math.max(widgetLayerIndex + 1, 1),
         };
+    const stackedEditControls =
+      stackedEditMode && isStackedLayout && canReorderInStack && stackedPlacement ? (
+        <div className={styles.stackedEditToolbar} onPointerDown={(event) => event.stopPropagation()}>
+          <span aria-hidden="true" className={styles.stackedDragAffordance} title="끌어서 위치 이동">
+            <Icon className={styles.iconSvg} name="grip" />
+          </span>
+          <button
+            aria-label={stackedPlacement.colSpan === 1 ? "위젯 너비 늘리기" : "위젯 너비 줄이기"}
+            className={styles.stackedEditButton}
+            onClick={() => setStackedWidgetSpan(widget.id, stackedPlacement.colSpan === 1 ? 2 : 1, stackedPlacement.rowSpan)}
+            type="button"
+          >
+            <Icon className={styles.iconSvg} name="resizeHorizontal" />
+          </button>
+          <button
+            aria-label={stackedPlacement.rowSpan === 1 ? "위젯 높이 늘리기" : "위젯 높이 줄이기"}
+            className={styles.stackedEditButton}
+            onClick={() => setStackedWidgetSpan(widget.id, stackedPlacement.colSpan, stackedPlacement.rowSpan === 1 ? 2 : 1)}
+            type="button"
+          >
+            <Icon className={styles.iconSvg} name="resizeVertical" />
+          </button>
+        </div>
+      ) : null;
     if (widget.type === "link") {
       const faviconUrl = getFaviconUrl(widget.url);
 
@@ -2579,86 +3135,166 @@ export function PersonalMemoBoard() {
     }
 
     if (widget.type === "linkGroup") {
-      if (isStackedLayout) {
+      const linkGroupMode = isStackedLayout
+        ? stackedPlacement?.colSpan === 2 && stackedPlacement.rowSpan === 2
+          ? "expanded"
+          : "condensed"
+        : widget.width < LINK_GROUP_ICON_MAX_WIDTH
+          ? "icon"
+          : widget.width >= LINK_GROUP_EXPANDED_MIN_WIDTH && widget.height >= LINK_GROUP_EXPANDED_MIN_HEIGHT
+            ? "expanded"
+            : "condensed";
+      const visibleLinkCount =
+        isStackedLayout && stackedPlacement?.colSpan === 1 && stackedPlacement.rowSpan === 1
+          ? 3
+          : linkGroupMode === "expanded" || isStackedLayout || widget.height >= 120
+            ? 6
+            : 4;
+
+      if (linkGroupMode === "icon") {
         return (
           <article
-            className={[
-              styles.widget,
-              styles.widgetLinkGroupShell,
-              styles.linkGroupWidget,
-              stackedEditMode && canReorderInStack ? styles.widgetEditableMode : "",
-              stackedVariant ? styles[`stackedVariant${stackedVariant.size[0].toUpperCase()}${stackedVariant.size.slice(1)}`] : "",
-              stackedVariant ? styles[`stackedShape${stackedVariant.shape[0].toUpperCase()}${stackedVariant.shape.slice(1)}`] : "",
-              stackedTierClass,
-              stackedSpanClass,
-              stackedDragWidgetId === widget.id ? styles.widgetDragging : "",
-              extraClassName ?? "",
-            ]
-              .filter(Boolean)
-              .join(" ")}
+            className={`${widgetClassName} ${styles.linkGroupWidget} ${styles.linkGroupCompact}`}
             draggable={canDragInStack}
             key={widget.id}
+            onDragEnd={() => setStackedDragWidgetId(null)}
             onDragOver={(event) => {
               if (!canDragInStack || !stackedDragWidgetId || stackedDragWidgetId === widget.id) {
                 return;
               }
-
               event.preventDefault();
               reorderStackedWidget(stackedDragWidgetId, widget.id);
-            }}
-            onDrop={(event) => {
-              if (!canDragInStack || !stackedDragWidgetId || stackedDragWidgetId === widget.id) {
-                return;
-              }
-
-              event.preventDefault();
-              setStackedDragWidgetId(null);
-            }}
-            onDragEnd={() => {
-              setStackedDragWidgetId(null);
             }}
             onDragStart={(event) => {
               if (!canDragInStack) {
                 event.preventDefault();
                 return;
               }
-
               event.dataTransfer.effectAllowed = "move";
               event.dataTransfer.setData("text/plain", widget.id);
+              bringWidgetToFront(widget.id);
               setStackedDragWidgetId(widget.id);
+            }}
+            onPointerDown={(event) => {
+              if (!isStackedLayout && event.target === event.currentTarget) {
+                beginInteraction(widget, "move", event);
+              }
             }}
             style={widgetStyle}
           >
             <button
-              className={styles.linkGroupBody}
+              aria-label={`빠른 링크 ${widget.links.length}개 열기`}
+              className={styles.linkGroupCompactButton}
               data-settings-trigger="true"
-              onClick={() => {
-                setOpenContentModalWidgetId(null);
-                setOpenInventoryWidgetId((currentWidgetId) => (currentWidgetId === widget.id ? null : widget.id));
-              }}
+              onClick={() => setOpenInventoryWidgetId((currentWidgetId) => (currentWidgetId === widget.id ? null : widget.id))}
               type="button"
             >
               <span className={styles.clipMark} aria-hidden="true">
                 <Icon className={styles.clipIcon} name="clip" />
+                <span className={styles.linkCountBadge}>{widget.links.length}</span>
               </span>
             </button>
+            <button
+              aria-expanded={openWidgetMenuId === widget.id}
+              aria-label="빠른 링크 위젯 메뉴"
+              className={`${styles.iconButton} ${styles.widgetMenuTrigger} ${styles.linkGroupCompactMenuButton}`}
+              data-widget-menu-trigger="true"
+              onClick={(event) => openMenuForWidget(widget.id, event)}
+              type="button"
+            >
+              <Icon className={styles.iconSvg} name="more" />
+            </button>
+            {stackedEditControls}
+            <button
+              aria-label="Resize widget"
+              className={`${styles.resizeHandle} ${isStackedLayout ? styles.resizeHandleHidden : ""}`}
+              onPointerDown={(event) => {
+                event.stopPropagation();
+                beginInteraction(widget, "resize", event);
+              }}
+              type="button"
+            />
           </article>
         );
       }
 
       return (
-        <article className={`${widgetClassName} ${styles.linkGroupWidget}`} key={widget.id} style={widgetStyle}>
-          <button
-            className={styles.linkGroupBody}
-            data-settings-trigger="true"
-            onClick={() => setOpenInventoryWidgetId((currentWidgetId) => (currentWidgetId === widget.id ? null : widget.id))}
-            type="button"
-          >
-            <span className={styles.clipMark} aria-hidden="true">
-              <Icon className={styles.clipIcon} name="clip" />
-              <span className={styles.linkCountBadge}>{widget.links.length}</span>
+        <article
+          className={`${widgetClassName} ${styles.linkGroupWidget} ${linkGroupMode === "condensed" ? styles.linkGroupCondensed : ""}`}
+          draggable={canDragInStack}
+          key={widget.id}
+          onDragEnd={() => setStackedDragWidgetId(null)}
+          onDragOver={(event) => {
+            if (!canDragInStack || !stackedDragWidgetId || stackedDragWidgetId === widget.id) {
+              return;
+            }
+            event.preventDefault();
+            reorderStackedWidget(stackedDragWidgetId, widget.id);
+          }}
+          onDragStart={(event) => {
+            if (!canDragInStack) {
+              event.preventDefault();
+              return;
+            }
+            event.dataTransfer.effectAllowed = "move";
+            event.dataTransfer.setData("text/plain", widget.id);
+            bringWidgetToFront(widget.id);
+            setStackedDragWidgetId(widget.id);
+          }}
+          onPointerDown={(event) => {
+            if (isStackedLayout) {
+              return;
+            }
+            const target = event.target;
+            if (target instanceof HTMLElement && target.closest("button, a")) {
+              return;
+            }
+            beginInteraction(widget, "move", event);
+          }}
+          style={widgetStyle}
+        >
+          <header className={styles.linkGroupHeader}>
+            <span className={styles.widgetIdentity}>
+              <Icon className={styles.widgetIdentityIcon} name="links" />
+              <strong>빠른 링크</strong>
             </span>
-          </button>
+            <span className={styles.widgetActions}>
+              <button
+                aria-expanded={openWidgetMenuId === widget.id}
+                aria-label="빠른 링크 위젯 메뉴"
+                className={`${styles.iconButton} ${styles.widgetMenuTrigger}`}
+                data-widget-menu-trigger="true"
+                onClick={(event) => openMenuForWidget(widget.id, event)}
+                type="button"
+              >
+                <Icon className={styles.iconSvg} name="more" />
+              </button>
+            </span>
+          </header>
+          <div className={styles.linkGroupPreview}>
+            {widget.links.slice(0, visibleLinkCount).map((link) => {
+              const faviconUrl = getFaviconUrl(link.url);
+              return (
+                <a aria-label={`${link.label} 열기`} className={styles.linkGroupPreviewLink} href={link.url} key={link.id} rel="noreferrer" target="_blank">
+                  <span className={`${styles.linkMark} ${styles[`linkTone${link.tone[0].toUpperCase()}${link.tone.slice(1)}`]}`}>
+                    <span className={styles.linkFallbackMark}>{link.mark}</span>
+                    {faviconUrl ? <img alt="" className={styles.linkFavicon} src={faviconUrl} /> : null}
+                  </span>
+                  <span>{link.label}</span>
+                </a>
+              );
+            })}
+          </div>
+          {stackedEditControls}
+          <button
+            aria-label="Resize widget"
+            className={`${styles.resizeHandle} ${isStackedLayout ? styles.resizeHandleHidden : ""}`}
+            onPointerDown={(event) => {
+              event.stopPropagation();
+              beginInteraction(widget, "resize", event);
+            }}
+            type="button"
+          />
         </article>
       );
     }
@@ -2708,6 +3344,7 @@ export function PersonalMemoBoard() {
 
           event.dataTransfer.effectAllowed = "move";
           event.dataTransfer.setData("text/plain", widget.id);
+          bringWidgetToFront(widget.id);
           setStackedDragWidgetId(widget.id);
         }}
         style={widgetStyle}
@@ -2720,43 +3357,21 @@ export function PersonalMemoBoard() {
             }
           }}
         >
+          <div className={styles.widgetIdentity}>
+            <Icon className={styles.widgetIdentityIcon} name={widgetTypeIcons[widget.type]} />
+            <strong>{getWidgetDisplayName(widget)}</strong>
+          </div>
           <div className={styles.widgetActions} onPointerDown={(event) => event.stopPropagation()}>
-            {widget.type === "note" ? (
-              <button
-                aria-label="Open note settings"
-                className={activeSettingsWidgetId === widget.id ? styles.iconButtonActive : styles.iconButton}
-                data-settings-trigger="true"
-                onClick={(event) => openSettingsForWidget(widget.id, event)}
-                type="button"
-                >
-                <Icon className={styles.iconSvg} name="settings" />
-              </button>
-            ) : null}
-
-            {widget.type === "clock" || widget.type === "weather" ? (
-              <button
-                aria-label="Configure widget"
-                className={activeSettingsWidgetId === widget.id ? styles.iconButtonActive : styles.iconButton}
-                data-settings-trigger="true"
-                onClick={(event) => openSettingsForWidget(widget.id, event)}
-                type="button"
-              >
-                <Icon className={styles.iconSvg} name="settings" />
-              </button>
-            ) : null}
-
-            {widget.type === "markdown" && isStackedLayout ? (
-              <button
-                aria-label="Configure widget"
-                className={activeSettingsWidgetId === widget.id ? styles.iconButtonActive : styles.iconButton}
-                data-settings-trigger="true"
-                onClick={(event) => openSettingsForWidget(widget.id, event)}
-                type="button"
-                >
-                <Icon className={styles.iconSvg} name="settings" />
-              </button>
-            ) : null}
-
+            <button
+              aria-expanded={openWidgetMenuId === widget.id}
+              aria-label={`${widget.title} 위젯 메뉴`}
+              className={`${styles.iconButton} ${styles.widgetMenuTrigger}`}
+              data-widget-menu-trigger="true"
+              onClick={(event) => openMenuForWidget(widget.id, event)}
+              type="button"
+            >
+              <Icon className={styles.iconSvg} name="more" />
+            </button>
           </div>
         </header>
 
@@ -2765,7 +3380,7 @@ export function PersonalMemoBoard() {
             <div
               className={`${styles.noteBody} ${isStackedLayout ? styles.noteBodyInteractive : ""} ${stackedVariant?.size === "compact" ? styles.noteBodyCompact : ""} ${stackedVariant?.size === "large" ? styles.noteBodyLarge : ""}`}
               onClick={(event) => {
-                if (!isStackedLayout) {
+                if (!isStackedLayout || getMemoMode(widget) === "plain") {
                   return;
                 }
 
@@ -2781,28 +3396,24 @@ export function PersonalMemoBoard() {
               }}
             >
               <textarea
-                className={styles.noteTextarea}
-                onChange={(event) =>
-                  replaceTodoLines(widget, selectedTodoDate, splitTodoLines(event.target.value))
-                }
+                autoFocus={isEditingWidget}
+                className={`${styles.noteTextarea} ${isEditingWidget ? styles.widgetTextareaEditing : ""}`}
+                onChange={(event) => {
+                  if (getMemoMode(widget) === "plain") {
+                    updateWidget(widget.id, (currentWidget) =>
+                      currentWidget.type === "note" ? { ...currentWidget, body: event.target.value } : currentWidget,
+                    );
+                    return;
+                  }
+
+                  replaceTodoLines(widget, selectedTodoDate, event.target.value.split("\n"));
+                }}
+                onPointerDown={(event) => event.stopPropagation()}
+                readOnly={!isEditingWidget}
                 value={noteTodoLines.join("\n")}
               />
-              {isMicroSpan ? (
-                <button
-                  aria-label={`${widget.title} 전체 보기`}
-                  className={styles.noteMicroButton}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    setOpenInventoryWidgetId(null);
-                    setOpenContentModalWidgetId(widget.id);
-                    setTodoCalendarOpen(false);
-                  }}
-                  type="button"
-                >
-                  <span className={styles.noteMicroKicker}>{selectedTodoDateLabel}</span>
-                  <span className={styles.noteMicroTitle}>ToDo 리스트</span>
-                  <span className={styles.noteMicroHint}>탭해서 확인</span>
-                </button>
+              {getMemoMode(widget) === "plain" ? (
+                <p className={styles.plainMemoPreview}>{widget.body || "메모를 입력하세요."}</p>
               ) : (
                 <div className={styles.notePreview}>
                   <button
@@ -2817,15 +3428,29 @@ export function PersonalMemoBoard() {
                   >
                     {selectedTodoDateLabel}
                   </button>
-                  <div className={styles.noteChecklist} aria-hidden="true">
-                    {noteTodoLines
-                    .slice(0, visibleItemCount)
-                    .map((line) => (
-                    <span className={styles.noteCheckRow} key={line}>
-                      <span className={styles.noteBox} />
-                      <span>{line}</span>
-                    </span>
-                  ))}
+                  <div className={styles.noteChecklist}>
+                    {noteTodoLines.slice(0, visibleItemCount).map((line, index) => {
+                      const todoKey = getTodoCheckKey(widget.id, selectedTodoDate, line, index);
+                      const isChecked = todoChecks[todoKey] ?? false;
+
+                      return (
+                        <label className={styles.noteCheckRow} key={todoKey} onClick={(event) => event.stopPropagation()}>
+                          <input
+                            checked={isChecked}
+                            className={styles.noteInlineCheckbox}
+                            onChange={(event) =>
+                              setTodoChecks((currentChecks) => ({
+                                ...currentChecks,
+                                [todoKey]: event.target.checked,
+                              }))
+                            }
+                            type="checkbox"
+                          />
+                          <span className={styles.noteBox} aria-hidden="true" />
+                          <span className={isChecked ? styles.noteCheckTextDone : styles.noteCheckText}>{line}</span>
+                        </label>
+                      );
+                    })}
                     {noteTodoLines.length === 0 ? <span className={styles.noteEmptyHint}>이 날짜의 ToDo가 없어요.</span> : null}
                   </div>
                 </div>
@@ -2834,9 +3459,12 @@ export function PersonalMemoBoard() {
           ) : null}
 
           {widget.type === "markdown" ? (
-            <div className={`${styles.markdownWidget} ${stackedVariant?.size === "compact" ? styles.markdownWidgetCompact : ""} ${stackedVariant?.size === "large" ? styles.markdownWidgetLarge : ""}`}>
+            <div
+              className={`${styles.markdownWidget} ${stackedVariant?.size === "compact" ? styles.markdownWidgetCompact : ""} ${stackedVariant?.size === "large" ? styles.markdownWidgetLarge : ""}`}
+            >
               <textarea
-                className={styles.markdownTextarea}
+                autoFocus={isEditingWidget}
+                className={`${styles.markdownTextarea} ${isEditingWidget ? styles.widgetTextareaEditing : ""}`}
                 onChange={(event) =>
                   updateWidget(widget.id, (currentWidget) => {
                     if (currentWidget.type !== "markdown") {
@@ -2849,82 +3477,74 @@ export function PersonalMemoBoard() {
                     };
                   })
                 }
+                onPointerDown={(event) => event.stopPropagation()}
+                readOnly={!isEditingWidget}
                 value={widget.source}
               />
-              {isMicroSpan ? (
-                <p className={styles.markdownMicroText}>{getPlainPreviewLines(widget.source)[0]}</p>
-              ) : (
-                <div className={styles.markdownPreview}>
-                  <MiniMarkdown
-                    source={
-                      isShortSpan
-                        ? getPlainPreviewLines(widget.source).slice(0, visibleItemCount).join("\n")
-                        : stackedVariant?.size === "compact"
-                          ? getPlainPreviewLines(widget.source).slice(0, visibleItemCount).join("\n")
-                          : stackedVariant?.size === "medium"
-                            ? widget.source.split("\n").slice(0, visibleItemCount + 1).join("\n")
-                            : widget.source
-                    }
-                  />
-                </div>
-              )}
+              <div className={styles.markdownPreview}>
+                <MiniMarkdown source={widget.source} />
+              </div>
             </div>
           ) : null}
 
-          {widget.type === "clock" ? (
-            (() => {
-              const widgetClock = formatClock(displayNow, widget.timezone);
-              const clockLayoutMode = getClockLayoutMode(widget.view, stackedPlacement, isStackedLayout);
-              const clockClassSuffix = clockLayoutMode === "analogOnly" ? "AnalogOnly" : `${clockLayoutMode[0].toUpperCase()}${clockLayoutMode.slice(1)}`;
-              const shouldRenderAnalogClock = clockLayoutMode === "analog" || clockLayoutMode === "analogOnly";
-              const shouldRenderDigitalClock = clockLayoutMode !== "analogOnly";
-              const analogClockDate = getAnalogClockDate(displayNow, widgetClock);
+          {widget.type === "clock"
+            ? (() => {
+                const widgetClock = formatClock(displayNow, widget.timezone);
+                const clockLayoutMode = getClockLayoutMode(widget.view, stackedPlacement, isStackedLayout);
+                const clockClassSuffix = clockLayoutMode === "analogOnly" ? "AnalogOnly" : `${clockLayoutMode[0].toUpperCase()}${clockLayoutMode.slice(1)}`;
+                const shouldRenderAnalogClock = clockLayoutMode === "analog" || clockLayoutMode === "analogOnly";
+                const shouldRenderDigitalClock = clockLayoutMode !== "analogOnly";
+                const analogClockDate = getAnalogClockDate(displayNow, widgetClock);
 
-              return (
-                <div
-                  className={`${styles.clockCard} ${styles[`clockCard${clockClassSuffix}`]} ${
-                    stackedVariant ? styles[`clockCard${stackedVariant.shape[0].toUpperCase()}${stackedVariant.shape.slice(1)}`] : ""
-                  }`}
-                >
-                  {shouldRenderAnalogClock ? (
-                    <div className={styles.analogClock} aria-hidden="true">
-                      <ReactClock
-                        className={styles.analogClockFace}
-                        hourHandLength={44}
-                        hourHandOppositeLength={8}
-                        hourHandWidth={3}
-                        hourMarksLength={7}
-                        hourMarksWidth={2}
-                        locale="ko-KR"
-                        minuteHandLength={64}
-                        minuteHandOppositeLength={10}
-                        minuteHandWidth={2}
-                        minuteMarksLength={3}
-                        minuteMarksWidth={1}
-                        renderNumbers={false}
-                        renderSecondHand={isClockLive}
-                        secondHandLength={72}
-                        secondHandOppositeLength={12}
-                        secondHandWidth={1}
-                        size="100%"
-                        value={isClockLive ? analogClockDate : null}
-                      />
-                    </div>
-                  ) : null}
-                  {shouldRenderDigitalClock ? (
-                    <div className={styles.digitalClock}>
-                      {stackedContentTier === "mini" || stackedContentTier === "detail" || clockLayoutMode === "analog" ? (
-                        <p className={styles.clockLocation}>{getClockZoneLabel(widget)}</p>
-                      ) : null}
-                      <strong className={styles.clockTime}>{widgetClock.time}</strong>
-                      {isStackedLayout && stackedContentTier === "detail" && clockLayoutMode === "analog" ? <p className={styles.clockCaption}>{widget.caption}</p> : null}
-                    </div>
-                  ) : null}
-                  {shouldRenderDigitalClock && (stackedContentTier === "summary" || stackedContentTier === "detail") ? <p className={styles.clockDate}>{widgetClock.date}</p> : null}
-                </div>
-              );
-            })()
-          ) : null}
+                return (
+                  <div
+                    className={`${styles.clockCard} ${styles[`clockCard${clockClassSuffix}`]} ${
+                      stackedVariant ? styles[`clockCard${stackedVariant.shape[0].toUpperCase()}${stackedVariant.shape.slice(1)}`] : ""
+                    }`}
+                  >
+                    {shouldRenderAnalogClock ? (
+                      <div className={styles.analogClock} aria-hidden="true">
+                        <ReactClock
+                          className={styles.analogClockFace}
+                          hourHandLength={44}
+                          hourHandOppositeLength={8}
+                          hourHandWidth={3}
+                          hourMarksLength={7}
+                          hourMarksWidth={2}
+                          locale="ko-KR"
+                          minuteHandLength={64}
+                          minuteHandOppositeLength={10}
+                          minuteHandWidth={2}
+                          minuteMarksLength={3}
+                          minuteMarksWidth={1}
+                          renderNumbers={false}
+                          renderSecondHand={isClockLive}
+                          secondHandLength={72}
+                          secondHandOppositeLength={12}
+                          secondHandWidth={1}
+                          size="100%"
+                          value={isClockLive ? analogClockDate : null}
+                        />
+                      </div>
+                    ) : null}
+                    {shouldRenderDigitalClock ? (
+                      <div className={styles.digitalClock}>
+                        {stackedContentTier === "mini" || stackedContentTier === "detail" || clockLayoutMode === "analog" ? (
+                          <p className={styles.clockLocation}>{getClockZoneLabel(widget)}</p>
+                        ) : null}
+                        <strong className={styles.clockTime}>{widgetClock.time}</strong>
+                        {isStackedLayout && stackedContentTier === "detail" && clockLayoutMode === "analog" ? (
+                          <p className={styles.clockCaption}>{widget.caption}</p>
+                        ) : null}
+                      </div>
+                    ) : null}
+                    {shouldRenderDigitalClock && (stackedContentTier === "summary" || stackedContentTier === "detail") ? (
+                      <p className={styles.clockDate}>{widgetClock.date}</p>
+                    ) : null}
+                  </div>
+                );
+              })()
+            : null}
 
           {widget.type === "weather" ? (
             <div
@@ -2943,7 +3563,9 @@ export function PersonalMemoBoard() {
                     ) : null}
                     <div className={styles.weatherCopy}>
                       <p className={styles.weatherLocation}>{widget.location}</p>
-                      {stackedContentTier === "summary" || stackedContentTier === "detail" ? <p className={styles.weatherCondition}>{widget.condition}</p> : null}
+                      {stackedContentTier === "summary" || stackedContentTier === "detail" ? (
+                        <p className={styles.weatherCondition}>{widget.condition}</p>
+                      ) : null}
                     </div>
                   </div>
                 ) : null}
@@ -2964,6 +3586,7 @@ export function PersonalMemoBoard() {
           ) : null}
         </div>
 
+        {stackedEditControls}
         <button
           aria-label="Resize widget"
           className={`${styles.resizeHandle} ${isStackedLayout ? styles.resizeHandleHidden : ""}`}
@@ -2987,16 +3610,12 @@ export function PersonalMemoBoard() {
     <main className={`${styles.page} ${themeClassName(theme)}`}>
       <header className={styles.pageHeader}>
         <div className={styles.headerCopy}>
-          <p className={styles.headerEyebrow}>Personal memo board</p>
+          <span className={styles.headerBrandMark} aria-hidden="true">
+            <Icon className={styles.headerBrandIcon} name="clip" />
+          </span>
           <div className={styles.headerTitleRow}>
             <h1 className={styles.headerTitle}>{dashboardOwnerName}의 보드</h1>
             <p className={styles.headerSubtitle}>{headerDate}</p>
-          </div>
-          <p className={styles.headerNarrative}>메모, 링크, 시간, 날씨를 한 장의 보드 위에 정리하는 개인 시작 화면</p>
-          <div className={styles.headerReferenceRow} aria-label="Design direction">
-            <span>Spatial canvas</span>
-            <span>Warm paper</span>
-            <span>Quiet utility</span>
           </div>
         </div>
 
@@ -3004,7 +3623,7 @@ export function PersonalMemoBoard() {
           {isStackedLayout ? (
             <button
               aria-pressed={stackedEditMode}
-              className={stackedEditMode ? styles.themeButtonActive : styles.themeButton}
+              className={`${stackedEditMode ? styles.themeButtonActive : styles.themeButton} ${styles.layoutEditButton}`}
               onClick={() => {
                 setStackedEditMode((currentValue) => !currentValue);
                 setStackedDragWidgetId(null);
@@ -3012,7 +3631,7 @@ export function PersonalMemoBoard() {
               type="button"
             >
               <Icon className={styles.controlIcon} name="layout" />
-              <span className={styles.themeButtonLabel}>Edit</span>
+              <span className={styles.themeButtonLabel}>{stackedEditMode ? "완료" : "배치"}</span>
             </button>
           ) : null}
           <button
@@ -3022,6 +3641,8 @@ export function PersonalMemoBoard() {
             onClick={() => {
               setOpenPanel((currentPanel) => (currentPanel === "theme" ? null : "theme"));
               setPlacingWidgetType(null);
+              setPlacingMemoMode(null);
+              setMemoTypePickerOpen(false);
             }}
             type="button"
           >
@@ -3038,9 +3659,7 @@ export function PersonalMemoBoard() {
                       className={option.mode === theme ? styles.themeCardActive : styles.themeCard}
                       key={option.mode}
                       onClick={() => {
-                        startTransition(() => {
-                          setTheme(option.mode);
-                        });
+                        setTheme(option.mode);
                         setOpenPanel(null);
                       }}
                       type="button"
@@ -3064,10 +3683,20 @@ export function PersonalMemoBoard() {
         </div>
       </header>
 
-      <span className={styles.saveBadge}>
-        <Icon className={styles.statusIcon} name="check" />
-        <span>{statusLabel}</span>
-      </span>
+      {saveToastPhase ? (
+        <span aria-atomic="true" aria-live="polite" className={styles.saveBadge} role="status">
+          <span className={styles.saveToastIndicator}>
+            {saveToastPhase === "saving" ? (
+              <span className={styles.saveToastSpinner} />
+            ) : saveToastPhase === "saved" ? (
+              <Icon className={styles.statusIcon} name="check" />
+            ) : (
+              <span className={styles.saveToastError}>!</span>
+            )}
+          </span>
+          <span>{saveToastPhase === "saving" ? "저장 중..." : saveToastPhase === "saved" ? "저장 완료" : "저장 실패"}</span>
+        </span>
+      ) : null}
 
       <section className={styles.boardFrame}>
         <div
@@ -3079,9 +3708,6 @@ export function PersonalMemoBoard() {
             }
           }}
           ref={boardRef}
-          style={{
-            minHeight: isStackedLayout ? undefined : `max(${Math.round(boardHeight)}px, 100dvh)`,
-          }}
         >
           {placingWidgetType && !isStackedLayout ? (
             <div
@@ -3111,9 +3737,7 @@ export function PersonalMemoBoard() {
               {stackedGridWidgets.map((widget) => renderWidget(widget))}
 
               {stackedLinkWidgets.length > 0 ? (
-                <div className={styles.stackedCompactRail}>
-                  {stackedLinkWidgets.map((widget) => renderWidget(widget))}
-                </div>
+                <div className={styles.stackedCompactRail}>{stackedLinkWidgets.map((widget) => renderWidget(widget))}</div>
               ) : null}
             </>
           ) : (
@@ -3145,12 +3769,7 @@ export function PersonalMemoBoard() {
                   >
                     <Icon className={styles.iconSvg} name="settings" />
                   </button>
-                  <button
-                    aria-label="Close link inventory"
-                    className={styles.miniIconButton}
-                    onClick={() => setOpenInventoryWidgetId(null)}
-                    type="button"
-                  >
+                  <button aria-label="Close link inventory" className={styles.miniIconButton} onClick={() => setOpenInventoryWidgetId(null)} type="button">
                     <Icon className={styles.iconSvg} name="check" />
                   </button>
                 </div>
@@ -3228,12 +3847,7 @@ export function PersonalMemoBoard() {
                     <h2 id="todo-modal-title">ToDo 리스트</h2>
                   </div>
                   <div className={styles.inventoryActions}>
-                    <button
-                      aria-label="Close todo details"
-                      className={styles.miniIconButton}
-                      onClick={closeTodoModal}
-                      type="button"
-                    >
+                    <button aria-label="Close todo details" className={styles.miniIconButton} onClick={closeTodoModal} type="button">
                       <Icon className={styles.iconSvg} name="check" />
                     </button>
                   </div>
@@ -3277,32 +3891,29 @@ export function PersonalMemoBoard() {
                 ) : null}
 
                 <div className={styles.contentModalList}>
-                  {getTodoLines(activeContentModalWidget)
-                    .map((line, index) => {
-                      const todoKey = getTodoCheckKey(activeContentModalWidget.id, selectedTodoDate, line, index);
-                      const isChecked = todoChecks[todoKey] ?? false;
+                  {getTodoLines(activeContentModalWidget).map((line, index) => {
+                    const todoKey = getTodoCheckKey(activeContentModalWidget.id, selectedTodoDate, line, index);
+                    const isChecked = todoChecks[todoKey] ?? false;
 
-                      return (
-                        <label className={styles.contentModalRow} key={todoKey}>
-                          <input
-                            checked={isChecked}
-                            className={styles.contentModalCheckbox}
-                            onChange={(event) =>
-                              setTodoChecks((currentChecks) => ({
-                                ...currentChecks,
-                                [todoKey]: event.target.checked,
-                              }))
-                            }
-                            type="checkbox"
-                          />
-                          <span className={styles.contentModalCheckmark} aria-hidden="true" />
-                          <span className={isChecked ? styles.contentModalTextDone : styles.contentModalText}>{line}</span>
-                        </label>
-                      );
-                    })}
-                  {getTodoLines(activeContentModalWidget).length === 0 ? (
-                    <p className={styles.contentModalEmpty}>이 날짜에는 아직 ToDo가 없어요.</p>
-                  ) : null}
+                    return (
+                      <label className={styles.contentModalRow} key={todoKey}>
+                        <input
+                          checked={isChecked}
+                          className={styles.contentModalCheckbox}
+                          onChange={(event) =>
+                            setTodoChecks((currentChecks) => ({
+                              ...currentChecks,
+                              [todoKey]: event.target.checked,
+                            }))
+                          }
+                          type="checkbox"
+                        />
+                        <span className={styles.contentModalCheckmark} aria-hidden="true" />
+                        <span className={isChecked ? styles.contentModalTextDone : styles.contentModalText}>{line}</span>
+                      </label>
+                    );
+                  })}
+                  {getTodoLines(activeContentModalWidget).length === 0 ? <p className={styles.contentModalEmpty}>이 날짜에는 아직 ToDo가 없어요.</p> : null}
                 </div>
 
                 <form
@@ -3340,31 +3951,125 @@ export function PersonalMemoBoard() {
         </div>
       </section>
 
+      {activeWidgetMenuWidget && widgetMenuPlacement ? (
+        <section
+          aria-label={`${getWidgetDisplayName(activeWidgetMenuWidget)} 메뉴`}
+          className={styles.widgetCommandMenu}
+          data-widget-menu="true"
+          onPointerDown={(event) => event.stopPropagation()}
+          style={{
+            left: widgetMenuPlacement.left,
+            top: widgetMenuPlacement.top,
+          }}
+        >
+          <p className={styles.widgetCommandMenuTitle}>{getWidgetDisplayName(activeWidgetMenuWidget)}</p>
+          {activeWidgetMenuWidget.type === "note" || activeWidgetMenuWidget.type === "markdown" ? (
+            <button className={styles.widgetCommandMenuButton} onClick={() => toggleWidgetEditing(activeWidgetMenuWidget)} type="button">
+              <Icon className={styles.iconSvg} name={editingWidgetId === activeWidgetMenuWidget.id ? "check" : "edit"} />
+              <span>{editingWidgetId === activeWidgetMenuWidget.id ? "편집 완료" : "내용 편집"}</span>
+            </button>
+          ) : null}
+          {activeWidgetMenuWidget.type === "linkGroup" ? (
+            <button
+              className={styles.widgetCommandMenuButton}
+              onClick={() => {
+                setOpenInventoryWidgetId((currentWidgetId) => (currentWidgetId === activeWidgetMenuWidget.id ? null : activeWidgetMenuWidget.id));
+                setOpenWidgetMenuId(null);
+              }}
+              type="button"
+            >
+              <Icon className={styles.iconSvg} name="clip" />
+              <span>링크 관리</span>
+            </button>
+          ) : null}
+          <button
+            className={styles.widgetCommandMenuButton}
+            data-settings-trigger="true"
+            onClick={(event) => openSettingsForWidget(activeWidgetMenuWidget.id, event)}
+            type="button"
+          >
+            <Icon className={styles.iconSvg} name="settings" />
+            <span>{activeWidgetMenuWidget.type === "linkGroup" ? "링크 편집" : "위젯 설정"}</span>
+          </button>
+          <div className={styles.widgetCommandMenuDivider} />
+          <button
+            className={`${styles.widgetCommandMenuButton} ${styles.widgetCommandMenuDanger}`}
+            onClick={() => {
+              setPendingDeleteWidgetId(activeWidgetMenuWidget.id);
+              setOpenWidgetMenuId(null);
+            }}
+            type="button"
+          >
+            <Icon className={styles.iconSvg} name="trash" />
+            <span>위젯 삭제</span>
+          </button>
+        </section>
+      ) : null}
+
+      {pendingDeleteWidget ? (
+        <div className={styles.deleteWidgetBackdrop} onPointerDown={() => setPendingDeleteWidgetId(null)}>
+          <section
+            aria-labelledby="delete-widget-title"
+            aria-modal="true"
+            className={styles.deleteWidgetDialog}
+            onPointerDown={(event) => event.stopPropagation()}
+            role="dialog"
+          >
+            <div>
+              <p className={styles.settingsEyebrow}>위젯 삭제</p>
+              <h2 id="delete-widget-title">이 위젯을 삭제할까요?</h2>
+              <p>{getWidgetDisplayName(pendingDeleteWidget)}의 저장된 내용과 설정도 함께 제거됩니다.</p>
+            </div>
+            <div className={styles.deleteWidgetActions}>
+              <button className={styles.deleteWidgetCancelButton} onClick={() => setPendingDeleteWidgetId(null)} type="button">
+                취소
+              </button>
+              <button className={styles.deleteWidgetConfirmButton} onClick={() => removeWidget(pendingDeleteWidget.id)} type="button">
+                삭제
+              </button>
+            </div>
+          </section>
+        </div>
+      ) : null}
+
       {activeSettingsWidget ? (
         <section
+          aria-label={`${getWidgetDisplayName(activeSettingsWidget)} 설정`}
           className={styles.settingsPopover}
           data-settings-popover="true"
           onPointerDown={(event) => event.stopPropagation()}
           style={settingsPopoverStyle}
         >
-          <header className={styles.settingsPopoverHeader}>
-            <div>
-              <p className={styles.settingsEyebrow}>Widget settings</p>
-              <h2>{activeSettingsWidget.title}</h2>
+          <button
+            aria-label="설정 닫기"
+            className={`${styles.miniIconButton} ${styles.settingsPopoverClose}`}
+            onClick={() => setActiveSettingsWidgetId(null)}
+            type="button"
+          >
+            <Icon className={styles.iconSvg} name="check" />
+          </button>
+
+          {activeSettingsWidget.type === "note" || activeSettingsWidget.type === "markdown" ? (
+            <div className={styles.settingsSection}>
+              <p className={styles.settingsLabel}>메모 유형</p>
+              <div className={styles.viewButtonGroup}>
+                {(["todo", "markdown", "plain"] as const).map((memoMode) => (
+                  <button
+                    className={getMemoMode(activeSettingsWidget) === memoMode ? styles.viewButtonActive : styles.viewButton}
+                    key={memoMode}
+                    onClick={() => setMemoMode(activeSettingsWidget.id, memoMode)}
+                    type="button"
+                  >
+                    {memoMode === "todo" ? "할 일" : memoMode === "markdown" ? "마크다운" : "일반 메모"}
+                  </button>
+                ))}
+              </div>
             </div>
-            <button
-              aria-label="Close settings"
-              className={styles.miniIconButton}
-              onClick={() => setActiveSettingsWidgetId(null)}
-              type="button"
-            >
-              <Icon className={styles.iconSvg} name="check" />
-            </button>
-          </header>
+          ) : null}
 
           {activeSettingsWidget.type === "note" ? (
             <div className={styles.settingsSection}>
-              <p className={styles.settingsLabel}>Tone</p>
+              <p className={styles.settingsLabel}>메모 색상</p>
               <div className={styles.noteTonePopoverInline}>
                 {(["paper", "cream", "sage"] as const).map((tone) => (
                   <button
@@ -3407,20 +4112,29 @@ export function PersonalMemoBoard() {
           ) : null}
 
           {activeSettingsWidget.type === "linkGroup" ? (
-            <div className={styles.settingsSection}>
+            <div className={`${styles.settingsSection} ${styles.linkGroupSettingsSection}`}>
+              <p className={styles.settingsLabel}>링크 편집</p>
               <div className={styles.linkEditorRows}>
                 {activeSettingsWidget.links.map((link) => (
                   <div className={styles.linkEditorRow} key={link.id}>
                     <input
                       aria-label={`${link.label} label`}
                       className={styles.linkInput}
-                      onChange={(event) => updateLink(activeSettingsWidget.id, link.id, { label: event.target.value })}
+                      onChange={(event) =>
+                        updateLink(activeSettingsWidget.id, link.id, {
+                          label: event.target.value,
+                        })
+                      }
                       value={link.label}
                     />
                     <input
                       aria-label={`${link.label} URL`}
-                      className={styles.linkInput}
-                      onChange={(event) => updateLink(activeSettingsWidget.id, link.id, { url: event.target.value })}
+                      className={`${styles.linkInput} ${styles.linkEditorUrlInput}`}
+                      onChange={(event) =>
+                        updateLink(activeSettingsWidget.id, link.id, {
+                          url: event.target.value,
+                        })
+                      }
                       value={link.url}
                     />
                     <button
@@ -3436,7 +4150,7 @@ export function PersonalMemoBoard() {
               </div>
               <button className={styles.inlineButton} onClick={() => addLink(activeSettingsWidget.id)} type="button">
                 <Icon className={styles.iconSvg} name="add" />
-                Add link
+                링크 추가
               </button>
             </div>
           ) : null}
@@ -3444,7 +4158,7 @@ export function PersonalMemoBoard() {
           {activeSettingsWidget.type === "clock" ? (
             <div className={styles.settingsSection}>
               <label className={styles.settingsField}>
-                <span>Zone</span>
+                <span>시간대</span>
                 <select
                   className={styles.selectInput}
                   onChange={(event) =>
@@ -3471,6 +4185,7 @@ export function PersonalMemoBoard() {
                   ))}
                 </select>
               </label>
+              <p className={styles.settingsLabel}>표시 방식</p>
               <div className={styles.viewButtonGroup}>
                 {(["analog", "digital", "compact"] as const).map((view) => (
                   <button
@@ -3479,7 +4194,7 @@ export function PersonalMemoBoard() {
                     onClick={() => setClockView(activeSettingsWidget.id, view)}
                     type="button"
                   >
-                    {view}
+                    {view === "analog" ? "아날로그" : view === "digital" ? "디지털" : "간단히"}
                   </button>
                 ))}
               </div>
@@ -3489,7 +4204,7 @@ export function PersonalMemoBoard() {
           {activeSettingsWidget.type === "weather" ? (
             <div className={styles.settingsSection}>
               <label className={styles.settingsField}>
-                <span>City</span>
+                <span>지역 프리셋</span>
                 <select
                   className={styles.selectInput}
                   onChange={(event) => applyWeatherProfile(activeSettingsWidget.id, event.target.value)}
@@ -3504,7 +4219,7 @@ export function PersonalMemoBoard() {
                 </select>
               </label>
               <label className={styles.settingsField}>
-                <span>Location</span>
+                <span>표시 지역</span>
                 <input
                   className={styles.linkInput}
                   onChange={(event) =>
@@ -3524,7 +4239,7 @@ export function PersonalMemoBoard() {
               </label>
               <div className={styles.weatherFieldGrid}>
                 <label className={styles.settingsField}>
-                  <span>Condition</span>
+                  <span>날씨</span>
                   <input
                     className={styles.linkInput}
                     onChange={(event) =>
@@ -3543,7 +4258,7 @@ export function PersonalMemoBoard() {
                   />
                 </label>
                 <label className={styles.settingsField}>
-                  <span>Temp</span>
+                  <span>기온</span>
                   <input
                     className={styles.linkInput}
                     onChange={(event) =>
@@ -3562,6 +4277,7 @@ export function PersonalMemoBoard() {
                   />
                 </label>
               </div>
+              <p className={styles.settingsLabel}>표시 방식</p>
               <div className={styles.viewButtonGroup}>
                 {(["summary", "detail", "compact"] as const).map((view) => (
                   <button
@@ -3570,22 +4286,20 @@ export function PersonalMemoBoard() {
                     onClick={() => setWeatherView(activeSettingsWidget.id, view)}
                     type="button"
                   >
-                    {view}
+                    {view === "summary" ? "요약" : view === "detail" ? "자세히" : "간단히"}
                   </button>
                 ))}
               </div>
             </div>
           ) : null}
 
-          {isStackedLayout && activeSettingsWidget.type !== "link" && activeSettingsWidget.type !== "linkGroup" ? (
+          {isStackedLayout && activeSettingsWidget.type !== "link" ? (
             <div className={styles.settingsSection}>
-              <p className={styles.settingsLabel}>Size</p>
+              <p className={styles.settingsLabel}>위젯 크기</p>
               <div className={styles.viewButtonGroup}>
                 {STACKED_SPAN_PRESETS.map((preset) => {
                   const currentPlacement = resolvedStackedGrid.placements[activeSettingsWidget.id] ?? null;
-                  const isActive =
-                    currentPlacement?.colSpan === preset.colSpan &&
-                    currentPlacement?.rowSpan === preset.rowSpan;
+                  const isActive = currentPlacement?.colSpan === preset.colSpan && currentPlacement?.rowSpan === preset.rowSpan;
 
                   return (
                     <button
@@ -3601,20 +4315,6 @@ export function PersonalMemoBoard() {
               </div>
             </div>
           ) : null}
-
-          <div className={styles.settingsDangerRow}>
-            <button
-              aria-label="Delete widget"
-              className={styles.settingsRemoveButton}
-              onClick={() => {
-                removeWidget(activeSettingsWidget.id);
-                setActiveSettingsWidgetId(null);
-              }}
-              type="button"
-            >
-              <span aria-hidden="true">-</span>
-            </button>
-          </div>
         </section>
       ) : null}
 
@@ -3627,7 +4327,7 @@ export function PersonalMemoBoard() {
                   <button
                     aria-describedby={`widget-tooltip-${widgetType.type}`}
                     aria-label={widgetType.label}
-                    className={styles.widgetPickerButton}
+                    className={`${styles.widgetPickerButton} ${widgetType.type === "note" && memoTypePickerOpen ? styles.widgetPickerButtonActive : ""}`}
                     onClick={() => beginPlacement(widgetType.type)}
                     title={widgetType.tooltip}
                     type="button"
@@ -3640,6 +4340,25 @@ export function PersonalMemoBoard() {
                 </span>
               ))}
             </div>
+
+            {memoTypePickerOpen ? (
+              <div className={styles.memoTypePicker}>
+                <p className={styles.memoTypePickerLabel}>메모 유형</p>
+                <div className={styles.memoTypeOptions}>
+                  {memoModeOptions.map((option) => (
+                    <button className={styles.memoTypeOption} key={option.mode} onClick={() => beginMemoPlacement(option.mode)} type="button">
+                      <span className={styles.memoTypeOptionIcon}>
+                        <Icon name={option.icon} />
+                      </span>
+                      <span className={styles.memoTypeOptionCopy}>
+                        <strong>{option.label}</strong>
+                        <span>{option.description}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </div>
         ) : null}
 
@@ -3650,6 +4369,9 @@ export function PersonalMemoBoard() {
           onClick={() => {
             setOpenPanel((currentPanel) => (currentPanel === "widgets" ? null : "widgets"));
             setPlacingWidgetType(null);
+            setPlacingMemoMode(null);
+            setMemoTypePickerOpen(false);
+            setPlacementPoint(null);
           }}
           type="button"
         >
