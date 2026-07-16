@@ -119,18 +119,10 @@
 - chosen layout thesis: 첫 화면에서 하나의 핵심 행동을 소유하게 하고, 보조 utility는 신뢰 형성 뒤에 펼치는 editorial 구조로 시작한다.
 - chosen visual thesis: cork board inspired homepage with pinned notes, paper textures, subtle shadows, and optional cleaner themes for users who want a less literal interpretation 방향을 유지하면서 generic SaaS gradient와 과밀한 카드 상단 구성을 피한다.
 - rejected alternatives:
-- [방향 A] 구조 요약: 하나의 dominant hero가 감정적 몰입을 만들고, utility는 fold 아래로 미룬다.
-- 섹션 순서: 가치 제안 -> 핵심 행동 -> proof -> 보조 구조
-- [방향 B] 구조 요약: utility를 더 빨리 노출하되, 첫 화면의 dominant action은 여전히 하나로 유지한다.
-- 섹션 순서: 가치 제안 -> 즉시 사용 가능한 utility -> proof -> 세부 설명
-- [선택 방향] 선택한 방향: A 또는 B
-- 선택 이유: 사용자 행동, 브랜드 의도, 차별화, 반응형 안정성 기준으로 적는다.
-- [비주얼 컨셉 A] 연결된 레이아웃 방향: A
-- typography 동작: 헤드라인은 명확한 위계, 본문은 과장 없이 읽기 우선
-- [비주얼 컨셉 B] 연결된 레이아웃 방향: B
-- typography 동작: 설명과 utility를 빨리 읽히게 하되 headline의 장악력은 유지한다.
-- [선택 컨셉] 선택한 컨셉: A 또는 B
-- 선택 이유: 브랜드 톤, 차별화, 구현 가능성, 모바일 보존 가능성 기준으로 적는다.
+- [선택 방향] 선택: A `Spatial Studio Board`
+- 선택 이유: 사용성 문제의 원인은 공간형 보드 자체가 아니라 기준 없는 시작 배치와 과도한 소개 영역이다. A는 고유 제품 가치를 보존하면서 그리드, 크기 토큰, 우선순위 재배치로 문제를 직접 해결한다.
+- [선택 컨셉] 선택: A `Refined Spatial Studio`
+- 선택 이유: tactile identity와 공간 기억을 살리면서도 기존 코르크 질감의 시각 소음을 줄이고, 다색 기능 accent로 갈색 일변도를 피할 수 있다.
 - implementation invariants:
 - [첫 화면 구성 규칙] sign-in과 board-home 모두 첫 화면에서 한 개의 primary action이 읽혀야 한다.
 - board-home first view에서는 사용자가 “이건 내 보드다”라고 느낄 수 있는 dominant visual anchor가 있어야 한다.
@@ -184,28 +176,18 @@
 - secondary: `getdesign.md Airbnb`
 - [변경 절차] `DESIGN.md`를 실질적으로 바꾸기 전에 이 문서에서 후보와 선택 결과를 다시 검토한다.
 - `oh-my-design` 후보 1개 이상과 `getdesign.md` 후보 1개 이상을 비교한다.
-- [목적] 이 문서는 serious UI 작업에서 구현 전에 화면의 목적, 사용자 기대, 핵심 행동을 고정하기 위한 출발점이다.
-- 레이아웃 탐색과 비주얼 컨셉은 이 문서의 문제 정의를 풀기 위한 수단으로 취급한다.
-- [기본 작업 분류] `ui-foundation`: 제품의 첫 인상, 핵심 톤, 정보 계층, 첫 화면 구조를 새로 고정하는 작업
-- `ui-new-screen`: 기존 제품 안에 새로운 주요 화면을 추가하는 작업
-- [공통 입력] 대상 화면: 첫 화면 또는 핵심 플로우의 첫 장면
-- primary action: 화면이 가장 먼저 유도해야 하는 행동 1개
-- [방향 A] 구조 요약: 하나의 dominant hero가 감정적 몰입을 만들고, utility는 fold 아래로 미룬다.
-- 섹션 순서: 가치 제안 -> 핵심 행동 -> proof -> 보조 구조
-- [방향 B] 구조 요약: utility를 더 빨리 노출하되, 첫 화면의 dominant action은 여전히 하나로 유지한다.
-- 섹션 순서: 가치 제안 -> 즉시 사용 가능한 utility -> proof -> 세부 설명
-- [레이아웃 테제] 예: “한 화면에 하나의 행동만 남기고, 나머지 utility는 신뢰 형성 뒤에 펼치는 editorial landing 구조.”
-- [generic 회피 선언] 피할 구조 1: interchangeable centered gradient hero
-- 피할 구조 2: generic 3-column feature card grid
-- [비주얼 컨셉 A] 연결된 레이아웃 방향: A
-- typography 동작: 헤드라인은 명확한 위계, 본문은 과장 없이 읽기 우선
-- [비주얼 컨셉 B] 연결된 레이아웃 방향: B
-- typography 동작: 설명과 utility를 빨리 읽히게 하되 headline의 장악력은 유지한다.
-- [비주얼 테제] 예: “Warm paper-like surfaces, disciplined typography, and decisive accents that avoid glossy SaaS polish.”
-- [컨셉 이미지 계획] 데스크톱 1안 이미지 경로
-- 데스크톱 2안 이미지 경로
-- [구현 번역 노트] dominant layout thesis
-- key spacing relationships
+- [목적] 매일 사용하는 board-home의 첫 화면 계층, 반응형 규칙, primary action을 구현 전에 고정한다.
+- [기본 작업 분류] `ui-foundation`: 기존 기능은 보존하면서 board-home의 구조와 비주얼 언어를 새 기준으로 전면 재정의한다.
+- [공통 입력] 대상 화면: `board-home`
+- primary action: 보드를 훑고 메모를 수정하거나 위젯을 추가한다.
+- [레이아웃 테제] > 얇은 command bar 아래 하나의 반응형 작업 표면을 두고, 중요도가 다른 위젯을 같은 8px/12-column 체계 안에서 공간적으로 클러스터링한다.
+- [generic 회피 선언] 피할 구조 1: 설명용 hero card가 보드를 덮는 첫 화면
+- 피할 구조 2: 같은 크기의 dashboard card 반복
+- [비주얼 테제] > 낮은 대비의 코르크 작업면 위에 정밀하게 정렬된 아이보리 종이 위젯과 제한된 기능색을 올려, 따뜻하지만 빠르게 읽히는 개인 스튜디오를 만든다.
+- [컨셉 이미지 계획] 방향 A desktop: `artifacts/evidence/BOOTSTRAP-001/2026-07-14-concept-spatial-studio.png`
+- 방향 B desktop: `artifacts/evidence/BOOTSTRAP-001/2026-07-14-concept-daily-desk-rail.png`
+- [구현 번역 노트] 상단은 소개 card가 아니라 64-72px command bar다.
+- 기본 위젯의 좌표와 크기는 12-column 리듬에 맞추고, 보드 빈 공간은 새 위젯을 위한 실제 작업 공간으로 남긴다.
 - [레이아웃 원칙] the board should feel open and user-owned rather than tightly templated
 - default layout should be calm enough to function as a browser homepage
 - [컴포넌트 규칙] widgets must be easy to move and resize with clear affordances
@@ -251,7 +233,7 @@
 
 ## 작업 컨텍스트
 
-- 현재 브랜치: `feature/agent-config-routing`
+- 현재 브랜치: `codex/ui-design-preview`
 - 현재 task id: `BOOTSTRAP-001`
 - active exec plan 요약:
 - [목표] `Personal Memo Board`의 첫 구현 루프를 시작하기 전에 현재 스펙, 기본 스택, 문서 구조, 검증 구조를 정렬한다.
