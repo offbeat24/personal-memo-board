@@ -79,6 +79,17 @@ motion:
 - On pointer devices, reveal the overflow trigger on hover or focus; on touch devices, keep it visible.
 - Settings should be compact contextual popovers without a repeated title header; retain one unobtrusive close control, short field groups, and immediate-save behavior.
 
+## Interaction States
+
+- **CONFIRMED — Hover:** On pointer devices, interactive controls provide visible hover feedback; the widget overflow trigger may reveal on hover.
+- **CONFIRMED — Focus:** Keyboard-reachable controls use `focus-visible` feedback, and focus can reveal the same contextual actions as hover.
+- **CONFIRMED — Active:** Pressed controls and selected options provide distinct active or selected feedback without changing their spatial identity.
+- **CONFIRMED — Disabled:** Unavailable actions remain non-interactive and visually distinct from enabled actions.
+- **CONFIRMED — Loading:** Persistence feedback uses the `saving` phase and the copy “저장 중...” while work is in progress.
+- **CONFIRMED — Error:** Persistence failures use the `error` phase and the copy “저장 실패” so the outcome is explicit.
+- **CONFIRMED — Empty:** Empty ToDo views explain that the selected date has no items yet instead of leaving an unexplained blank surface.
+- **CONFIRMED — Success:** Successful persistence uses the `saved` phase and the copy “저장 완료” to confirm completion.
+
 ## Motion
 
 - Use restrained tactile transitions.

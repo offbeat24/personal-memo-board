@@ -1,0 +1,96 @@
+{
+  "task_id": "TEMP-004",
+  "summary_of_changes": "personal-memo-board 신규 작업의 게이트 SoT를 BASS task, route, evaluate, critic, run record, 인간 승인 흐름으로 정식 전환하고 기존 COL 자산은 legacy history/reference로 보존했다.",
+  "why": "파일럿 BASS 선언과 기존 COL 실행 명령이 AGENTS.md에 함께 남아 신규 작업의 실제 게이트가 모호했기 때문이다.",
+  "files_changed": [
+    "AGENTS.md",
+    "bass.yaml",
+    "CLAUDE.md",
+    ".cursor/rules/bass.mdc",
+    "DESIGN.md",
+    "tasks/TEMP-001.md",
+    "tasks/TEMP-002.md",
+    "tasks/TEMP-003.md",
+    "tasks/TEMP-004.md",
+    "critiques/",
+    "records/"
+  ],
+  "models_used": [
+    {
+      "role": "worker",
+      "alias": "balanced",
+      "followed_recommendation": true
+    }
+  ],
+  "verification": {
+    "evaluations_run": [
+      {
+        "name": "typecheck",
+        "level": 1,
+        "status": "pass"
+      },
+      {
+        "name": "bass-doctor-no-fail",
+        "level": 1,
+        "status": "pass"
+      },
+      {
+        "name": "build",
+        "level": 2,
+        "status": "pass"
+      }
+    ],
+    "not_verified": [
+      "기존 .githooks 또는 CI에서 BASS 게이트를 자동 강제하는 전환은 수행하지 않았다",
+      "공식 작업 ID 네이밍과 material UI Level 3 evidence 구조 계약은 결정하지 않았다"
+    ]
+  },
+  "critic_findings": {
+    "total": 1,
+    "open_high_or_medium": 0,
+    "report_path": "critiques/TEMP-004/policy-1.yaml"
+  },
+  "human_approval": {
+    "approved": true,
+    "approver": "user",
+    "at": "2026-07-22T00:56:19Z",
+    "notes": "신규 작업 게이트만 BASS로 전환하고 COL 자산을 보존하는 권장 범위, 완료 처리, 브랜치 분리와 커밋을 대화에서 승인함"
+  },
+  "known_limitations": [
+    "AGENTS.md는 기존 프로젝트 상세 규칙을 보존하는 수동 관리 파일이라 bass doctor의 shim-agents WARN이 남는다",
+    "문서의 BASS 실행 fallback은 현재 로컬 절대 경로에 의존해 다른 개발 환경의 CLI 배포 방식이 미정이다",
+    "hooks와 CI는 기존 상태라 BASS 게이트의 자동 강제는 아직 없다",
+    "BASS 플랫폼 디렉터리는 Git 저장소가 아니므로 ADR 갱신은 deck 커밋에 포함되지 않는다"
+  ],
+  "out_of_scope_findings": [
+    "공식 작업 ID 네이밍 규칙 정의",
+    "AGENTS.md를 60줄 이하의 얇은 shim으로 분리할지 결정",
+    "BASS hook 또는 CI enforcement 도입",
+    "material UI browser evidence 경로와 viewport 판정의 구조화",
+    "portable BASS CLI package 또는 wrapper 제공",
+    "기존 COL 문서 변환 또는 삭제"
+  ],
+  "docs_updated": {
+    "needed": true,
+    "updated": [
+      "AGENTS.md",
+      "/Users/okestro/croquis/BASS/bass-platform/docs/decisions/0002-pilot-personal-memo-board.md",
+      "/Users/okestro/croquis/BASS/bass-platform/docs/migration-from-COL.md"
+    ]
+  },
+  "lessons": {
+    "recorded": true,
+    "candidates": [
+      "상단에 새 게이트 SoT를 선언하는 것만으로는 충분하지 않고 Setup Commands와 Task Flow의 레거시 실행 명령도 함께 정리해야 한다",
+      "COL 자산을 삭제하지 않고 legacy로 명시하면 신규 작업의 SoT를 하나로 만들면서 감사 이력은 보존할 수 있다",
+      "BASS doctor의 AGENTS shim 정책과 기존 대형 프로젝트 AGENTS 공존 방식은 별도 제품 결정이 필요하다"
+    ]
+  },
+  "rollback": {
+    "method": "TEMP-004에서 변경한 AGENTS.md와 bass.yaml 문구를 파일럿 상태로 복원하고 TEMP-001~003을 HUMAN_REVIEW로 되돌린다. 기존 COL 파일은 수정하지 않아 별도 복구가 필요 없다."
+  },
+  "design": {
+    "rendered_verification": false,
+    "notes": "프로젝트 작업 게이트와 지침만 변경하는 정책 작업이며 제품 UI 렌더링 변경이 없다"
+  }
+}
