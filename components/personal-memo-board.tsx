@@ -1853,6 +1853,8 @@ export function PersonalMemoBoard() {
   const anchoredInitialWidgets = useMemo(() => initialWidgets.map(ensureWidgetPositionRatio), []);
   const boardRef = useRef<HTMLDivElement | null>(null);
   const interactionRef = useRef<InteractionState | null>(null);
+  const interactionFrameRef = useRef<number | null>(null);
+  const pendingInteractionPointRef = useRef<PlacementPoint | null>(null);
   const saveTimerRef = useRef<number | null>(null);
   const saveHideTimerRef = useRef<number | null>(null);
   const hasPersistedInitialStateRef = useRef(false);
@@ -2026,7 +2028,7 @@ export function PersonalMemoBoard() {
   }, []);
 
   useEffect(() => {
-    if (!hasHydrated) {
+    if (!hasHydrated || interactionRef.current) {
       return;
     }
 
@@ -2080,6 +2082,90 @@ export function PersonalMemoBoard() {
   }, [hasHydrated, selectedTodoDate, stackedGrid, theme, todoChecks, todoListsByDate, widgetLayerOrder, widgets]);
 
   useEffect(() => {
+    const updateInteraction = (clientX: number, clientY: number, snapToGrid: boolean) => {
+      const interaction = interactionRef.current;
+      const board = boardRef.current;
+
+      if (!interaction || !board) {
+        return;
+      }
+
+      const boardRect = board.getBoundingClientRect();
+      const metrics = getBoardViewportMetrics(boardRect);
+      const scale = isStackedLayout ? 1 : metrics.scale;
+      const deltaX = (clientX - interaction.startPointerX) / scale;
+      const deltaY = (clientY - interaction.startPointerY) / scale;
+      const usableBoardWidth = metrics.logicalWidth;
+      const usableBoardHeight = metrics.logicalHeight;
+
+      setWidgets((currentWidgets) =>
+        currentWidgets.map((widget) => {
+          if (widget.id !== interaction.widgetId) {
+            return widget;
+          }
+
+          if (interaction.mode === "move") {
+            const maxX = Math.max(usableBoardWidth - widget.width, 0);
+            const maxY = Math.max(usableBoardHeight - widget.height, BOARD_TOP_SAFE_ZONE);
+            const rawX = interaction.startX + deltaX;
+            const rawY = interaction.startY + deltaY;
+            const nextX = clamp(snapToGrid ? snapToBoardGrid(rawX) : rawX, 0, maxX);
+            const nextY = clamp(snapToGrid ? snapToBoardGrid(rawY) : rawY, BOARD_TOP_SAFE_ZONE, maxY);
+            return {
+              ...widget,
+              x: nextX,
+              y: nextY,
+              positionRatio: normalizeWidgetPosition(nextX, nextY, widget.width, widget.height, usableBoardWidth, usableBoardHeight),
+            };
+          }
+
+          if (interaction.mode === "inventoryResize") {
+            if (widget.type !== "linkGroup") {
+              return widget;
+            }
+
+            const minimumSize = getInventoryMinimumSize();
+            const rawWidth = clamp(interaction.startWidth + deltaX, minimumSize.width, 620);
+            const rawHeight = clamp(interaction.startHeight + deltaY, minimumSize.height, 520);
+            const nextWidth = snapToGrid ? snapToBoardGrid(rawWidth) : rawWidth;
+            const nextHeight = snapToGrid ? snapToBoardGrid(rawHeight) : rawHeight;
+
+            return {
+              ...widget,
+              inventoryWidth: nextWidth,
+              inventoryHeight: nextHeight,
+            };
+          }
+
+          const minimumSize = getResizeMinimumSize(widget, scale);
+          const maximumWidth = Math.max(usableBoardWidth - interaction.startX, minimumSize.width);
+          const maximumHeight = Math.max(usableBoardHeight - interaction.startY, minimumSize.height);
+          const rawWidth = interaction.startWidth + deltaX;
+          const rawHeight = interaction.startHeight + deltaY;
+          const nextWidth = clamp(snapToGrid ? snapToBoardGrid(rawWidth) : rawWidth, minimumSize.width, maximumWidth);
+          const nextHeight = clamp(snapToGrid ? snapToBoardGrid(rawHeight) : rawHeight, minimumSize.height, maximumHeight);
+          return {
+            ...widget,
+            x: interaction.startX,
+            y: interaction.startY,
+            width: nextWidth,
+            height: nextHeight,
+            positionRatio: normalizeWidgetPosition(interaction.startX, interaction.startY, nextWidth, nextHeight, usableBoardWidth, usableBoardHeight),
+          };
+        }),
+      );
+    };
+
+    const flushPendingInteraction = () => {
+      interactionFrameRef.current = null;
+      const point = pendingInteractionPointRef.current;
+      pendingInteractionPointRef.current = null;
+
+      if (point) {
+        updateInteraction(point.x, point.y, false);
+      }
+    };
+
     const handlePointerMove = (event: PointerEvent) => {
       if (inventoryDrag) {
         setInventoryDrag((currentDrag) =>
@@ -2102,64 +2188,11 @@ export function PersonalMemoBoard() {
       }
 
       event.preventDefault();
-      const boardRect = board.getBoundingClientRect();
-      const metrics = getBoardViewportMetrics(boardRect);
-      const scale = isStackedLayout ? 1 : metrics.scale;
-      const deltaX = (event.clientX - interaction.startPointerX) / scale;
-      const deltaY = (event.clientY - interaction.startPointerY) / scale;
-      const usableBoardWidth = metrics.logicalWidth;
-      const usableBoardHeight = metrics.logicalHeight;
+      pendingInteractionPointRef.current = { x: event.clientX, y: event.clientY };
 
-      setWidgets((currentWidgets) =>
-        currentWidgets.map((widget) => {
-          if (widget.id !== interaction.widgetId) {
-            return widget;
-          }
-
-          if (interaction.mode === "move") {
-            const maxX = Math.max(usableBoardWidth - widget.width, 0);
-            const maxY = Math.max(usableBoardHeight - widget.height, BOARD_TOP_SAFE_ZONE);
-            const nextX = clamp(snapToBoardGrid(interaction.startX + deltaX), 0, maxX);
-            const nextY = clamp(snapToBoardGrid(interaction.startY + deltaY), BOARD_TOP_SAFE_ZONE, maxY);
-            return {
-              ...widget,
-              x: nextX,
-              y: nextY,
-              positionRatio: normalizeWidgetPosition(nextX, nextY, widget.width, widget.height, usableBoardWidth, usableBoardHeight),
-            };
-          }
-
-          if (interaction.mode === "inventoryResize") {
-            if (widget.type !== "linkGroup") {
-              return widget;
-            }
-
-            const minimumSize = getInventoryMinimumSize();
-            const nextWidth = snapToBoardGrid(clamp(interaction.startWidth + deltaX, minimumSize.width, 620));
-            const nextHeight = snapToBoardGrid(clamp(interaction.startHeight + deltaY, minimumSize.height, 520));
-
-            return {
-              ...widget,
-              inventoryWidth: nextWidth,
-              inventoryHeight: nextHeight,
-            };
-          }
-
-          const minimumSize = getResizeMinimumSize(widget, scale);
-          const maximumWidth = Math.max(usableBoardWidth - interaction.startX, minimumSize.width);
-          const maximumHeight = Math.max(usableBoardHeight - interaction.startY, minimumSize.height);
-          const nextWidth = clamp(snapToBoardGrid(interaction.startWidth + deltaX), minimumSize.width, maximumWidth);
-          const nextHeight = clamp(snapToBoardGrid(interaction.startHeight + deltaY), minimumSize.height, maximumHeight);
-          return {
-            ...widget,
-            x: interaction.startX,
-            y: interaction.startY,
-            width: nextWidth,
-            height: nextHeight,
-            positionRatio: normalizeWidgetPosition(interaction.startX, interaction.startY, nextWidth, nextHeight, usableBoardWidth, usableBoardHeight),
-          };
-        }),
-      );
+      if (interactionFrameRef.current === null) {
+        interactionFrameRef.current = window.requestAnimationFrame(flushPendingInteraction);
+      }
     };
 
     const handlePointerUp = (event: PointerEvent) => {
@@ -2213,6 +2246,16 @@ export function PersonalMemoBoard() {
       }
 
       const interaction = interactionRef.current;
+
+      if (interactionFrameRef.current !== null) {
+        window.cancelAnimationFrame(interactionFrameRef.current);
+        interactionFrameRef.current = null;
+      }
+      pendingInteractionPointRef.current = null;
+
+      if (interaction) {
+        updateInteraction(event.clientX, event.clientY, true);
+      }
 
       const targetInventoryWidget = getPrimaryInventoryWidgetFromSnapshot();
 
@@ -2270,6 +2313,11 @@ export function PersonalMemoBoard() {
     window.addEventListener("pointerup", handlePointerUp);
 
     return () => {
+      if (interactionFrameRef.current !== null) {
+        window.cancelAnimationFrame(interactionFrameRef.current);
+        interactionFrameRef.current = null;
+      }
+      pendingInteractionPointRef.current = null;
       window.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("pointerup", handlePointerUp);
     };
