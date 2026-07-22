@@ -1,0 +1,15 @@
+critic: policy
+task_id: TEMP-004
+iteration: 1
+no_issues_found: false
+findings:
+  - severity: note
+    confidence: confirmed
+    category: maintainability
+    evidence:
+      file: AGENTS.md
+      location: full file and bass doctor shim-agents result
+    description: AGENTS.md는 기존 프로젝트 규칙을 함께 보존하는 수동 관리 파일이라 BASS의 얇은 agents shim 마커와 60줄 제한을 충족하지 않는다.
+    impact: 현재 게이트 실행에는 영향이 없지만 bass doctor가 shim-agents WARN을 계속 보고하며 장기적으로 BASS 공통 규칙과 프로젝트 상세 규칙의 경계가 흐려질 수 있다.
+    verification: bass doctor를 실행해 shim-agents WARN과 나머지 bass-yaml, cursor, claude, design-md PASS를 확인한다.
+    suggested_fix: 인간이 프로젝트 상세 규칙을 별도 문서로 옮기고 AGENTS.md를 얇은 참조 shim으로 축소할지 후속 작업에서 결정한다.
